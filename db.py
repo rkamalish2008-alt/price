@@ -3,6 +3,7 @@ Database abstraction layer supporting SQLite (default) and MySQL via config.DB_B
 Provides unified query helpers, schema initialization, and alert evaluation.
 """
 
+import os
 import sqlite3
 from datetime import datetime
 from typing import Any, Iterable, Optional
@@ -101,6 +102,9 @@ def get_connection():
             cursorclass=pymysql.cursors.DictCursor,
             autocommit=False,
         )
+    db_dir = os.path.dirname(config.SQLITE_PATH)
+    if db_dir:
+        os.makedirs(db_dir, exist_ok=True)
     conn = sqlite3.connect(config.SQLITE_PATH)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON;")
@@ -203,7 +207,8 @@ def init_db() -> None:
 
         conn = get_connection()
         try:
-            with open("schema.sql", "r", encoding="utf-8") as f:
+            schema_path = os.path.join(config.BASE_DIR, "schema.sql")
+            with open(schema_path, "r", encoding="utf-8") as f:
                 raw_sql = f.read()
             statements = [
                 s.strip()

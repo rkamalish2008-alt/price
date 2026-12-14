@@ -346,6 +346,10 @@ def seed_database(force: bool = False) -> None:
         db.execute_write("DELETE FROM products")
         db.execute_write("DELETE FROM stores")
         db.execute_write("DELETE FROM users")
+        if db.config.DB_BACKEND == "sqlite":
+            db.execute_write(
+                "DELETE FROM sqlite_sequence WHERE name IN ('users','stores','products','price_history','watchlist','alerts')"
+            )
 
     # Insert stores
     store_ids: list[int] = []

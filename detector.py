@@ -183,18 +183,20 @@ def analyze_product_pricing(
     if week_curr and week_prev and mean(week_prev) > 0:
         trend_pct = ((mean(week_curr) - mean(week_prev)) / mean(week_prev)) * 100
 
+    pct_below_avg = ((avg_90d - current_price) / avg_90d) * 100 if avg_90d > 0 else 0.0
+
     if current_price <= lowest_price * 1.04:
         buy_advice = "Buy Now"
         buy_advice_color = "green"
         buy_advice_reason = (
             f"At or near its lowest recorded price (Rs. {lowest_price:,.0f}) and "
-            f"{max(0.0, ((avg_90d - current_price) / avg_90d) * 100):.0f}% below the 90-day average."
+            f"{max(0.0, pct_below_avg):.0f}% below the 90-day average."
         )
-    elif current_price <= avg_90d * 0.93 and trend_pct >= -3.0:
+    elif avg_90d > 0 and current_price <= avg_90d * 0.93 and trend_pct >= -3.0:
         buy_advice = "Buy Now"
         buy_advice_color = "green"
         buy_advice_reason = (
-            f"Priced {((avg_90d - current_price) / avg_90d) * 100:.0f}% below the 90-day average "
+            f"Priced {max(0.0, pct_below_avg):.0f}% below the 90-day average "
             f"(Rs. {avg_90d:,.0f}) with stable recent pricing."
         )
     elif trend_pct <= -4.0 and current_price > lowest_price * 1.08:

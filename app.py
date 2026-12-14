@@ -3,6 +3,7 @@ Price History Tracker — Flask Web Application
 Tagline: Shop Smart. Save More. Buy with Confidence.
 """
 
+import os
 import re
 from datetime import datetime, timedelta
 from functools import wraps
@@ -27,7 +28,11 @@ from detector import _parse_dt, analyze_product_pricing
 from seed_data import seed_database
 from simulate_prices import simulate_daily_update
 
-app = Flask(__name__)
+app = Flask(
+    __name__,
+    template_folder=os.path.join(config.BASE_DIR, "templates"),
+    static_folder=os.path.join(config.BASE_DIR, "static"),
+)
 app.config["SECRET_KEY"] = config.SECRET_KEY
 
 CATEGORIES = [
@@ -51,7 +56,9 @@ _ensure_ready()
 
 @app.before_request
 def load_logged_in_user() -> None:
-    """Attach the current logged-in user and unread alert count to flask.g."""
+    """Ensure DB is ready (e.g., fresh /tmp on serverless cold start) and load current user."""
+    if config.DB_BACKEND == "sqlite" and not os.path.exists(config.SQLITE_PATH):
+        _ensure_ready()
     user_id = session.get("user_id")
     g.user = None
     g.unread_alerts_count = 0
@@ -88,7 +95,8 @@ def login_required(view):
     def wrapped_view(*args, **kwargs):
         if g.user is None:
             flash("Please log in to manage your watchlist and price alerts.", "warning")
-            return redirect(url_for("login", next=request.full_path))
+            next_target = request.full_path if request.query_string else request.path
+            return redirect(url_for("login", next=next_target))
         return view(*args, **kwargs)
 
     return wrapped_view
