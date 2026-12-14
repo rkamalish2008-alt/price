@@ -86,7 +86,11 @@
               <div class="analyzer-mini">
                 <span>90d Median: Rs. {{ "{:,.0f}".format(p.analysis.median_90d) }}</span>
                 <strong class="{% if p.analysis.actual_discount_pct >= 12 %}text-green{% elif p.analysis.actual_discount_pct <= 2 %}text-red{% else %}text-yellow{% endif %}">
-                  {{ p.analysis.actual_discount_pct }}% real
+                  {% if p.analysis.actual_discount_pct >= 0 %}
+                    {{ p.analysis.actual_discount_pct }}% real
+                  {% else %}
+                    {{ p.analysis.actual_discount_pct | abs }}% above usual
+                  {% endif %}
                 </strong>
               </div>
 

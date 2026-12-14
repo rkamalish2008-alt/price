@@ -6,16 +6,12 @@ Switch DB_BACKEND between "sqlite" and "mysql" to change the database engine.
 import os
 
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
-IS_VERCEL = bool(os.environ.get("VERCEL") or os.environ.get("VERCEL_ENV"))
 
 # Single configuration switch: "sqlite" or "mysql"
 DB_BACKEND = os.environ.get("DB_BACKEND", "sqlite").lower()
 
-# SQLite configuration (Vercel serverless only allows writes inside /tmp)
-DEFAULT_SQLITE_PATH = (
-    "/tmp/price_tracker.db" if IS_VERCEL else os.path.join(BASE_DIR, "price_tracker.db")
-)
-SQLITE_PATH = os.environ.get("SQLITE_PATH", DEFAULT_SQLITE_PATH)
+# SQLite configuration (default when MySQL is not installed)
+SQLITE_PATH = os.environ.get("SQLITE_PATH", os.path.join(BASE_DIR, "price_tracker.db"))
 
 # MySQL configuration (used when DB_BACKEND == "mysql")
 MYSQL_CONFIG = {

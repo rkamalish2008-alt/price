@@ -263,7 +263,8 @@ def _generate_history_points(
     Generate `days` days of realistic price_history tuples: (store_id, price, recorded_at_str).
     Each store tracks the product with small realistic spreads (+0% to +4%).
     """
-    now = datetime.now().replace(hour=10, minute=0, second=0, microsecond=0)
+    # Keep seeded timestamps earlier than current time so live simulations always sort newer
+    now = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
     adv_mrp = float(product["advertised_original_price"])
     usual = float(product["usual_price"])
     curr = float(product["current_price"])

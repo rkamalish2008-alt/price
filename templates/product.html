@@ -75,7 +75,7 @@
                 name="target_price"
                 step="1"
                 min="1"
-                value="{{ (analysis.current_price * 0.92) | int }}"
+                value="{{ [1, (analysis.current_price * 0.92) | int] | max }}"
                 placeholder="Target Rs."
                 required
               >

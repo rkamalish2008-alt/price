@@ -56,12 +56,6 @@ price/
 2. In `config.py`, change `DB_BACKEND` from `"sqlite"` to `"mysql"` (or set environment variable `DB_BACKEND=mysql` along with `MYSQL_HOST`, `MYSQL_USER`, `MYSQL_PASSWORD`, `MYSQL_DATABASE`).
 3. Run `python seed_data.py` and `python app.py`.
 
-## Deploying to Vercel
-This repository is ready for Vercel's Python runtime (`api/index.py`, `vercel.json`, `.python-version`):
-1. Import `https://github.com/rkamalish2008-alt/price-history-tracker` in the Vercel dashboard (or run `vercel --prod` with Vercel CLI).
-2. In default `sqlite` mode on Vercel, the app automatically stores and seeds the database in `/tmp/price_tracker.db` (note: serverless `/tmp` storage is ephemeral across cold starts).
-3. For persistent production storage on Vercel, set `SECRET_KEY` and `DB_BACKEND=mysql` along with `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_USER`, `MYSQL_PASSWORD`, and `MYSQL_DATABASE` in Vercel Environment Variables.
-
 ## Simulating Daily Price Updates
 Run the simulator script anytime to append new store prices and trigger alerts:
 ```powershell

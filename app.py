@@ -56,7 +56,9 @@ _ensure_ready()
 
 @app.before_request
 def load_logged_in_user() -> None:
-    """Ensure DB is ready (e.g., fresh /tmp on serverless cold start) and load current user."""
+    """Ensure DB is initialized and attach the logged-in user + alert count to flask.g."""
+    if request.endpoint == "static":
+        return
     if config.DB_BACKEND == "sqlite" and not os.path.exists(config.SQLITE_PATH):
         _ensure_ready()
     user_id = session.get("user_id")
