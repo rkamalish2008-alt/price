@@ -22,10 +22,14 @@ def simulate_daily_update() -> dict:
     db.init_db()
     products = db.query_all("SELECT id, name, advertised_original_price FROM products")
     stores = db.query_all("SELECT id, name FROM stores")
-    if not products or not stores:
-        return {"updated": 0, "alerts_triggered": 0}
-
     now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    if not products or not stores:
+        return {
+            "products_updated": 0,
+            "rows_inserted": 0,
+            "alerts_triggered": 0,
+            "timestamp": now_str,
+        }
     new_rows: list[tuple[int, int, float, str]] = []
 
     for prod in products:

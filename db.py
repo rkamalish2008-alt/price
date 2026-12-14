@@ -244,10 +244,12 @@ def get_latest_store_prices(product_id: int) -> list[dict]:
         FROM stores s
         JOIN price_history ph ON ph.store_id = s.id
         WHERE ph.product_id = ?
-          AND ph.recorded_at = (
-              SELECT MAX(ph2.recorded_at)
+          AND ph.id = (
+              SELECT ph2.id
               FROM price_history ph2
               WHERE ph2.product_id = ? AND ph2.store_id = s.id
+              ORDER BY ph2.recorded_at DESC, ph2.id DESC
+              LIMIT 1
           )
         ORDER BY ph.price ASC
     """

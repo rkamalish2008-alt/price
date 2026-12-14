@@ -60,7 +60,7 @@
 
     // Reference lines for Average, Lowest, and Highest
     chartDatasets.push({
-      label: 'Average (' + formatINR(stats.average) + ')',
+      label: 'Average',
       data: Array(n).fill(stats.average),
       borderColor: '#3B82F6',
       borderDash: [6, 5],
@@ -70,7 +70,7 @@
     });
 
     chartDatasets.push({
-      label: 'Lowest (' + formatINR(stats.lowest) + ')',
+      label: 'Lowest',
       data: Array(n).fill(stats.lowest),
       borderColor: '#16A34A',
       borderDash: [4, 4],
@@ -80,7 +80,7 @@
     });
 
     chartDatasets.push({
-      label: 'Highest (' + formatINR(stats.highest) + ')',
+      label: 'Highest',
       data: Array(n).fill(stats.highest),
       borderColor: '#DC2626',
       borderDash: [4, 4],

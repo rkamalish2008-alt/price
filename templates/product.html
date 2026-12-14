@@ -235,11 +235,11 @@
           <tbody>
             {% for sp in store_prices %}
               {% set diff = sp.price - analysis.current_price %}
-              <tr class="{% if loop.first %}row-cheapest{% endif %}">
+              <tr class="{% if diff <= 0.5 %}row-cheapest{% endif %}">
                 <td>
                   <span class="store-dot" style="background: {{ sp.badge_color }}"></span>
                   <strong>{{ sp.store_name }}</strong>
-                  {% if loop.first %}
+                  {% if diff <= 0.5 %}
                     <span class="badge badge-green">Cheapest</span>
                   {% endif %}
                 </td>

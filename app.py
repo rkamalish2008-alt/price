@@ -3,11 +3,13 @@ Price History Tracker — Flask Web Application
 Tagline: Shop Smart. Save More. Buy with Confidence.
 """
 
+import math
 import os
 import re
 from datetime import datetime, timedelta
 from functools import wraps
 from typing import Optional
+from urllib.parse import urlparse
 
 from flask import (
     Flask,
@@ -127,6 +129,17 @@ def _enrich_product(product: dict) -> dict:
     enriched["store_prices"] = store_prices
     enriched["analysis"] = analysis
     return enriched
+
+
+def _safe_redirect_target(fallback_endpoint: str, **fallback_values) -> str:
+    """Return a safe local redirect target from referrer, falling back to a local route."""
+    ref = request.referrer
+    if ref:
+        parsed_ref = urlparse(ref)
+        parsed_host = urlparse(request.host_url)
+        if (not parsed_ref.netloc or parsed_ref.netloc == parsed_host.netloc) and parsed_ref.path.startswith("/"):
+            return parsed_ref.path + (f"?{parsed_ref.query}" if parsed_ref.query else "")
+    return url_for(fallback_endpoint, **fallback_values)
 
 
 def _is_valid_email(email: str) -> bool:
@@ -417,7 +430,7 @@ def login():
         session["user_id"] = user["id"]
         flash(f"Logged in as {user['username']}.", "success")
 
-        if next_url and next_url.startswith("/"):
+        if next_url and next_url.startswith("/") and not next_url.startswith("//"):
             return redirect(next_url)
         return redirect(url_for("dashboard"))
 
@@ -520,7 +533,7 @@ def watchlist_add(product_id: int):
         )
         flash(f"Added {product['name']} to your watchlist!", "success")
 
-    return redirect(request.referrer or url_for("product_detail", product_id=product_id))
+    return redirect(_safe_redirect_target("product_detail", product_id=product_id))
 
 
 @app.route("/watchlist/remove/<int:product_id>", methods=["POST"])
@@ -532,7 +545,7 @@ def watchlist_remove(product_id: int):
         (g.user["id"], product_id),
     )
     flash("Removed item from your watchlist.", "info")
-    return redirect(request.referrer or url_for("dashboard"))
+    return redirect(_safe_redirect_target("dashboard"))
 
 
 @app.route("/alerts/create/<int:product_id>", methods=["POST"])
@@ -551,8 +564,8 @@ def alert_create(product_id: int):
         flash("Please enter a valid numeric target price.", "danger")
         return redirect(url_for("product_detail", product_id=product_id))
 
-    if target_price <= 0 or target_price > 10_000_000:
-        flash("Target price must be greater than Rs. 0.", "danger")
+    if not math.isfinite(target_price) or target_price <= 0 or target_price > 10_000_000:
+        flash("Target price must be between Rs. 1 and Rs. 1,00,00,000.", "danger")
         return redirect(url_for("product_detail", product_id=product_id))
 
     db.execute_write(
@@ -570,7 +583,7 @@ def alert_create(product_id: int):
             f"Price alert set! We'll notify you when {product['name']} drops to Rs. {target_price:,.0f}.",
             "success",
         )
-    return redirect(request.referrer or url_for("product_detail", product_id=product_id))
+    return redirect(_safe_redirect_target("product_detail", product_id=product_id))
 
 
 @app.route("/alerts/delete/<int:alert_id>", methods=["POST"])
@@ -582,7 +595,7 @@ def alert_delete(alert_id: int):
         (alert_id, g.user["id"]),
     )
     flash("Price alert deleted.", "info")
-    return redirect(request.referrer or url_for("dashboard"))
+    return redirect(_safe_redirect_target("dashboard"))
 
 
 @app.route("/alerts/mark-read", methods=["POST"])
@@ -606,7 +619,7 @@ def demo_simulate():
         f"({summary['alerts_triggered']} new alerts triggered).",
         "info",
     )
-    return redirect(request.referrer or url_for("index"))
+    return redirect(_safe_redirect_target("index"))
 
 
 # ---------------------------------------------------------------------------
