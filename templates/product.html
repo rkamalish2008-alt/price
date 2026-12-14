@@ -1,199 +1,226 @@
 {% extends "base.html" %}
 {% block title %}{{ product.name }}{% endblock %}
 
-{% block head_extra %}
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
-{% endblock %}
-
 {% block content %}
 <section class="section">
   <div class="container">
     <nav class="breadcrumb" aria-label="Breadcrumb">
       <a href="{{ url_for('index') }}">Home</a>
       <span>/</span>
-      <a href="{{ url_for('search', category=product.category) }}">{{ product.category|title }}</a>
+      <a href="{{ url_for('search', category=product.category) }}">{{ product.category | cat_label }}</a>
       <span>/</span>
       <span>{{ product.name }}</span>
     </nav>
 
-    <!-- Product Hero Summary -->
-    <div class="detail-hero card">
-      <div class="detail-image">
+    <!-- Top Product Hero Grid -->
+    <div class="detail-top-grid">
+      <div class="detail-image-card">
         <img src="{{ product.image_url }}" alt="{{ product.name }}">
+        <span class="category-badge">{{ product.category | cat_label }}</span>
       </div>
 
-      <div class="detail-info">
-        <div class="product-meta">
-          <span class="cat-pill">{{ product.category }}</span>
-          <span class="muted">Brand: <strong>{{ product.brand }}</strong></span>
+      <div class="detail-info-card">
+        <div class="detail-badges">
+          <span class="verdict-badge verdict-{{ product.verdict_slug }}">{{ product.verdict }}</span>
+          <span class="buy-pill buy-{{ product.buy_advice_slug }}">
+            Recommendation: {{ product.buy_advice }}
+          </span>
         </div>
 
         <h1>{{ product.name }}</h1>
-        <p class="muted">{{ product.description }}</p>
+        <p class="detail-brand">Brand: <strong>{{ product.brand }}</strong> &middot; Lowest today on <strong>{{ product.best_store_name }}</strong></p>
+        <p class="detail-desc">{{ product.description }}</p>
 
-        <div class="detail-price-box">
+        <div class="detail-price-row">
           <div>
-            <span class="label-sm">Current Best Price ({{ analysis.cheapest_store }})</span>
-            <div class="price-big">Rs. {{ "{:,.0f}".format(analysis.current_price) }}</div>
+            <span class="price-label">Current Lowest Price</span>
+            <div class="detail-price-current">{{ product.current_price | inr }}</div>
           </div>
           <div>
-            <span class="label-sm">Advertised Original Price</span>
-            <div class="price-mrp-lg">
-              Rs. {{ "{:,.0f}".format(analysis.advertised_original_price) }}
-              <span class="discount-tag">{{ analysis.advertised_discount_pct }}% OFF advertised</span>
+            <span class="price-label">Advertised Original</span>
+            <div class="detail-price-original">{{ product.advertised_original_price | inr }}</div>
+          </div>
+          <div>
+            <span class="price-label">7-Day Trend</span>
+            <div class="trend-pill trend-{{ product.trend_label | lower }}">
+              {{ product.trend_label }}
+              ({% if product.price_change_7d_pct > 0 %}+{% endif %}{{ product.price_change_7d_pct }}%)
             </div>
           </div>
         </div>
 
-        <!-- Genuine Discount Detector Verdict -->
-        <div class="verdict-box verdict-box-{{ analysis.verdict_color }}">
-          <div class="verdict-header">
-            <span class="badge badge-{{ analysis.verdict_color }}">{{ analysis.verdict_label }}</span>
-            <strong>Genuine Discount Detector</strong>
+        <div class="verdict-callout verdict-callout-{{ product.verdict_slug }}">
+          <strong>Detector Verdict &mdash; {{ product.verdict }}:</strong>
+          <p>{{ product.verdict_explanation }}</p>
+        </div>
+
+        <div class="buy-advice-box buy-box-{{ product.buy_advice_slug }}">
+          <div class="buy-advice-header">
+            <span class="buy-advice-title">Best Time to Buy: <strong>{{ product.buy_advice }}</strong></span>
           </div>
-          <p>{{ analysis.verdict_explanation }}</p>
+          <p>{{ product.buy_advice_reason }}</p>
         </div>
 
         <!-- Watchlist & Price Drop Alert Actions -->
-        <div class="detail-actions">
+        <div class="detail-actions-grid">
           {% if current_user %}
-            {% if in_watchlist %}
-              <form action="{{ url_for('watchlist_remove', product_id=product.id) }}" method="post">
-                <button type="submit" class="btn btn-outline">Remove from Watchlist</button>
-              </form>
-            {% else %}
-              <form action="{{ url_for('watchlist_add', product_id=product.id) }}" method="post">
-                <button type="submit" class="btn btn-primary">+ Add to Watchlist</button>
-              </form>
-            {% endif %}
+            <form action="{{ url_for('toggle_watchlist', product_id=product.id) }}" method="post">
+              <button type="submit" class="btn {% if in_watchlist %}btn-outline-danger{% else %}btn-primary{% endif %} btn-full">
+                {% if in_watchlist %}
+                  &#10003; Saved in Watchlist (Click to Remove)
+                {% else %}
+                  + Add to Watchlist
+                {% endif %}
+              </button>
+            </form>
 
-            <form action="{{ url_for('alert_create', product_id=product.id) }}" method="post" class="alert-inline-form">
-              <label for="target_price" class="sr-only">Target price in Rs.</label>
+            <form action="{{ url_for('create_alert', product_id=product.id) }}" method="post" class="alert-inline-form">
+              <label for="target_price" class="sr-only">Target Price (Rs.)</label>
               <input
-                id="target_price"
                 type="number"
-                name="target_price"
                 step="1"
                 min="1"
-                value="{{ [1, (analysis.current_price * 0.92) | int] | max }}"
-                placeholder="Target Rs."
+                id="target_price"
+                name="target_price"
+                value="{{ (product.current_price * 0.92) | round(0) | int }}"
+                placeholder="Target price in Rs."
                 required
               >
               <button type="submit" class="btn btn-success">Set Price Alert</button>
             </form>
           {% else %}
-            <a href="{{ url_for('login', next=request.path) }}" class="btn btn-primary">+ Add to Watchlist</a>
-            <a href="{{ url_for('login', next=request.path) }}" class="btn btn-outline">Login to Set Price Alert</a>
+            <a href="{{ url_for('login', next=request.path) }}" class="btn btn-primary btn-full">
+              Login to Save to Watchlist &amp; Set Price Alerts
+            </a>
           {% endif %}
         </div>
 
         {% if user_alerts %}
-          <div class="inline-alerts-list">
-            <span class="label-sm">Your Alerts for This Product:</span>
-            {% for a in user_alerts %}
-              <div class="mini-alert-pill">
-                <span>
-                  Target: <strong>Rs. {{ "{:,.0f}".format(a.target_price) }}</strong>
-                  ({% if a.is_triggered %}<span class="text-green">Triggered!</span>{% else %}Active{% endif %})
-                </span>
-                <form action="{{ url_for('alert_delete', alert_id=a.id) }}" method="post" class="inline-form">
-                  <button type="submit" class="link-danger" title="Delete alert">&times;</button>
-                </form>
-              </div>
-            {% endfor %}
+          <div class="active-product-alerts">
+            <strong>Your Price Alerts for this Product:</strong>
+            <ul>
+              {% for al in user_alerts %}
+                <li>
+                  Target: <strong>{{ al.target_price | inr }}</strong>
+                  {% if al.is_triggered %}
+                    <span class="status-badge status-triggered">Triggered!</span>
+                  {% else %}
+                    <span class="status-badge status-watching">Watching</span>
+                  {% endif %}
+                </li>
+              {% endfor %}
+            </ul>
           </div>
         {% endif %}
       </div>
     </div>
 
-    <!-- 3 Analytics Cards -->
-    <div class="analytics-grid">
-      <!-- Discount Percentage Analyzer -->
-      <div class="card">
-        <h3>Discount Percentage Analyzer</h3>
-        <p class="muted small-text">Advertised discount vs. real savings over 90-day median</p>
-        <div class="comparison-bars">
-          <div class="bar-item">
-            <div class="bar-label">
-              <span>Advertised Discount (vs MRP)</span>
-              <strong>{{ analysis.advertised_discount_pct }}%</strong>
+    <!-- Discount Percentage Analyzer + Multi-Website Store Comparison -->
+    <div class="analysis-two-col">
+      <div class="panel-card">
+        <h2>Discount Percentage Analyzer</h2>
+        <p class="panel-sub">Comparing advertised store discount vs. actual savings from 90-day median price ({{ product.stats_90d.median | inr }})</p>
+
+        <div class="analyzer-bars">
+          <div class="analyzer-row">
+            <div class="analyzer-label-row">
+              <span>Advertised Discount (vs {{ product.advertised_original_price | inr }})</span>
+              <strong>{{ product.advertised_discount_pct }}% OFF</strong>
             </div>
             <div class="progress-track">
-              <div class="progress-fill fill-blue" style="width: {{ [analysis.advertised_discount_pct, 100]|min }}%"></div>
+              <div class="progress-fill progress-adv" style="width: {{ [product.advertised_discount_pct, 100] | min }}%;"></div>
             </div>
           </div>
 
-          <div class="bar-item">
-            <div class="bar-label">
-              <span>Actual Discount (vs Rs. {{ "{:,.0f}".format(analysis.median_90d) }} median)</span>
-              <strong class="{% if analysis.actual_discount_pct >= 12 %}text-green{% elif analysis.actual_discount_pct <= 2 %}text-red{% else %}text-yellow{% endif %}">
-                {{ analysis.actual_discount_pct }}%
+          <div class="analyzer-row">
+            <div class="analyzer-label-row">
+              <span>Actual Discount (vs 90-day median {{ product.stats_90d.median | inr }})</span>
+              <strong class="{% if product.actual_discount_pct >= 12 %}text-green{% elif product.actual_discount_pct <= 3 %}text-red{% else %}text-amber{% endif %}">
+                {% if product.actual_discount_pct >= 0 %}
+                  {{ product.actual_discount_pct }}% REAL SAVINGS
+                {% else %}
+                  {{ product.actual_discount_pct | abs }}% HIGHER THAN TYPICAL
+                {% endif %}
               </strong>
             </div>
             <div class="progress-track">
               <div
-                class="progress-fill {% if analysis.actual_discount_pct >= 12 %}fill-green{% elif analysis.actual_discount_pct <= 2 %}fill-red{% else %}fill-yellow{% endif %}"
-                style="width: {{ [ [analysis.actual_discount_pct, 0]|max, 100 ]|min }}%"
+                class="progress-fill {% if product.actual_discount_pct >= 12 %}progress-green{% elif product.actual_discount_pct <= 3 %}progress-red{% else %}progress-amber{% endif %}"
+                style="width: {{ [[product.actual_discount_pct, 0] | max, 100] | min }}%;"
               ></div>
             </div>
           </div>
         </div>
-        <div class="analyzer-summary">
-          Real savings vs typical price:
-          <strong>
-            {% if analysis.real_savings >= 0 %}
-              Rs. {{ "{:,.0f}".format(analysis.real_savings) }}
-            {% else %}
-              -Rs. {{ "{:,.0f}".format(analysis.real_savings | abs) }} (higher than median)
-            {% endif %}
-          </strong>
+
+        <div class="mini-stats-grid">
+          <div class="mini-stat">
+            <span>90-Day Low</span>
+            <strong class="text-green">{{ product.stats_90d.low | inr }}</strong>
+          </div>
+          <div class="mini-stat">
+            <span>90-Day Median</span>
+            <strong>{{ product.stats_90d.median | inr }}</strong>
+          </div>
+          <div class="mini-stat">
+            <span>90-Day High</span>
+            <strong class="text-red">{{ product.stats_90d.high | inr }}</strong>
+          </div>
         </div>
       </div>
 
-      <!-- Best Time to Buy -->
-      <div class="card">
-        <h3>Best Time to Buy</h3>
-        <div class="buy-advice-banner advice-{{ analysis.buy_advice_color }}">
-          <span class="buy-advice-title">{{ analysis.buy_advice }}</span>
-          <span class="trend-chip">
-            14d trend: {% if analysis.trend_pct > 0 %}+{% endif %}{{ analysis.trend_pct }}%
-          </span>
-        </div>
-        <p class="mt-sm">{{ analysis.buy_advice_reason }}</p>
-      </div>
+      <div class="panel-card">
+        <h2>Multi-Website Price Comparison</h2>
+        <p class="panel-sub">Latest tracked prices across major Indian online stores</p>
 
-      <!-- Historical Price Stats -->
-      <div class="card">
-        <h3>Historical Price Benchmarks</h3>
-        <div class="stats-mini-grid">
-          <div class="mini-stat">
-            <span class="label-sm">All-Time Lowest</span>
-            <strong class="text-green">Rs. {{ "{:,.0f}".format(analysis.lowest_price) }}</strong>
-          </div>
-          <div class="mini-stat">
-            <span class="label-sm">90-Day Median</span>
-            <strong>Rs. {{ "{:,.0f}".format(analysis.median_90d) }}</strong>
-          </div>
-          <div class="mini-stat">
-            <span class="label-sm">All-Time Average</span>
-            <strong>Rs. {{ "{:,.0f}".format(analysis.average_price) }}</strong>
-          </div>
-          <div class="mini-stat">
-            <span class="label-sm">All-Time Highest</span>
-            <strong class="text-red">Rs. {{ "{:,.0f}".format(analysis.highest_price) }}</strong>
-          </div>
+        <div class="table-responsive">
+          <table class="comparison-table">
+            <thead>
+              <tr>
+                <th>Store</th>
+                <th>Current Price</th>
+                <th>Difference</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for store in store_comparison %}
+                <tr class="{% if store.is_cheapest %}cheapest-row{% endif %}">
+                  <td>
+                    <strong>{{ store.store_name }}</strong>
+                    {% if store.is_cheapest %}
+                      <span class="cheapest-badge">Cheapest</span>
+                    {% endif %}
+                  </td>
+                  <td class="price-cell">{{ store.price | inr }}</td>
+                  <td>
+                    {% if store.is_cheapest %}
+                      <span class="text-green">Best Deal</span>
+                    {% else %}
+                      <span class="text-muted">+{{ store.diff_from_cheapest | inr }}</span>
+                    {% endif %}
+                  </td>
+                  <td>
+                    <a href="{{ store.website_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-xs">
+                      Visit Store
+                    </a>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
         </div>
       </div>
     </div>
 
-    <!-- Interactive Chart.js Price History Graph -->
-    <div class="card chart-card" id="chartSection" data-product-id="{{ product.id }}">
+    <!-- Price History Chart.js Panel -->
+    <div class="panel-card chart-panel">
       <div class="chart-header">
         <div>
           <h2>Price History Graph</h2>
-          <p class="muted small-text">Compare daily prices across stores with lowest, average, and highest markers</p>
+          <p class="panel-sub">Track daily price fluctuations and compare lowest, highest, and average prices</p>
         </div>
-        <div class="range-tabs" role="group" aria-label="Time range">
+
+        <div class="range-tabs" role="tablist" aria-label="Chart time range">
           <button type="button" class="range-btn" data-range="7d">7 Days</button>
           <button type="button" class="range-btn" data-range="30d">30 Days</button>
           <button type="button" class="range-btn active" data-range="90d">3 Months</button>
@@ -201,66 +228,23 @@
         </div>
       </div>
 
-      <div class="chart-highlights">
-        <span class="highlight-chip chip-green">Lowest: <strong id="statLowest">--</strong></span>
-        <span class="highlight-chip chip-blue">Average: <strong id="statAverage">--</strong></span>
-        <span class="highlight-chip chip-red">Highest: <strong id="statHighest">--</strong></span>
-      </div>
-
-      <div class="chart-canvas-wrap">
-        <canvas id="priceHistoryChart"></canvas>
-      </div>
-    </div>
-
-    <!-- Multi-Website Price Comparison -->
-    <div class="card">
-      <div class="section-header">
-        <div>
-          <h2>Multi-Website Price Comparison</h2>
-          <p class="muted small-text">Live snapshot across major Indian retail stores</p>
+      <div class="chart-summary-pills">
+        <div class="chart-stat-pill pill-low">
+          <span>Lowest Price</span>
+          <strong id="statLow">{{ initial_chart.stats.low | inr }}</strong>
+        </div>
+        <div class="chart-stat-pill pill-avg">
+          <span>Average Price</span>
+          <strong id="statAvg">{{ initial_chart.stats.avg | inr }}</strong>
+        </div>
+        <div class="chart-stat-pill pill-high">
+          <span>Highest Price</span>
+          <strong id="statHigh">{{ initial_chart.stats.high | inr }}</strong>
         </div>
       </div>
 
-      <div class="table-responsive">
-        <table class="comparison-table">
-          <thead>
-            <tr>
-              <th>Store</th>
-              <th>Current Price</th>
-              <th>Difference vs. Best</th>
-              <th>Last Checked</th>
-              <th>Action</th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for sp in store_prices %}
-              {% set diff = sp.price - analysis.current_price %}
-              <tr class="{% if diff <= 0.5 %}row-cheapest{% endif %}">
-                <td>
-                  <span class="store-dot" style="background: {{ sp.badge_color }}"></span>
-                  <strong>{{ sp.store_name }}</strong>
-                  {% if diff <= 0.5 %}
-                    <span class="badge badge-green">Cheapest</span>
-                  {% endif %}
-                </td>
-                <td class="price-cell">Rs. {{ "{:,.0f}".format(sp.price) }}</td>
-                <td>
-                  {% if diff <= 0.5 %}
-                    <span class="text-green">Best available price</span>
-                  {% else %}
-                    <span class="text-red">+Rs. {{ "{:,.0f}".format(diff) }}</span>
-                  {% endif %}
-                </td>
-                <td class="muted">{{ sp.recorded_at }}</td>
-                <td>
-                  <a href="{{ sp.website_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">
-                    Visit Store &nearr;
-                  </a>
-                </td>
-              </tr>
-            {% endfor %}
-          </tbody>
-        </table>
+      <div class="chart-canvas-wrap">
+        <canvas id="priceHistoryChart" aria-label="Product price history line chart"></canvas>
       </div>
     </div>
   </div>
@@ -268,5 +252,10 @@
 {% endblock %}
 
 {% block scripts %}
-  <script src="{{ url_for('static', filename='js/chart.js') }}"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script>
+  window.INITIAL_CHART_DATA = {{ initial_chart | tojson }};
+  window.PRODUCT_HISTORY_API = "{{ url_for('api_product_history', product_id=product.id) }}";
+</script>
+<script src="{{ url_for('static', filename='js/product_chart.js') }}"></script>
 {% endblock %}

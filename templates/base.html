@@ -1,69 +1,74 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>{% block title %}Price History Tracker{% endblock %} | Shop Smart. Save More.</title>
+  <title>{% block title %}{{ app_name }}{% endblock %} | {{ app_name }}</title>
+  <meta name="description" content="{{ app_tagline }} Check real price history and spot fake discounts before you buy.">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
   <script>
-    // Apply saved theme immediately to prevent light/dark flicker
+    // Prevent flash of wrong theme before CSS paints
     (function () {
-      var saved = localStorage.getItem('pht-theme');
-      if (saved === 'dark' || (!saved && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
-        document.documentElement.setAttribute('data-theme', 'dark');
-      }
+      try {
+        var saved = localStorage.getItem("pht-theme");
+        if (saved === "dark" || (!saved && window.matchMedia("(prefers-color-scheme: dark)").matches)) {
+          document.documentElement.setAttribute("data-theme", "dark");
+        }
+      } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-  {% block head_extra %}{% endblock %}
 </head>
 <body>
-  <header class="navbar">
-    <div class="container navbar-inner">
+  <header class="site-header">
+    <div class="container header-inner">
       <a href="{{ url_for('index') }}" class="brand">
-        <span class="brand-icon" aria-hidden="true">₹</span>
+        <span class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="22 7 13.5 15.5 8.5 10.5 2 17"></polyline>
+            <polyline points="16 7 22 7 22 13"></polyline>
+          </svg>
+        </span>
         <span class="brand-text">
-          <strong>Price History Tracker</strong>
-          <small>Shop Smart. Save More.</small>
+          <strong>{{ app_name }}</strong>
+          <small>{{ app_tagline }}</small>
         </span>
       </a>
 
-      <form action="{{ url_for('search') }}" method="get" class="nav-search" role="search">
-        <input
-          type="search"
-          name="q"
-          value="{{ request.args.get('q', '') }}"
-          placeholder="Search mobiles, laptops, TVs, groceries..."
-          aria-label="Search products"
-        >
-        <button type="submit" class="btn btn-primary btn-sm">Search</button>
-      </form>
-
-      <button class="nav-toggle" id="navToggle" type="button" aria-label="Toggle navigation" aria-expanded="false">
+      <button class="nav-toggle" id="navToggle" aria-label="Toggle navigation" aria-expanded="false">
         <span></span><span></span><span></span>
       </button>
 
-      <nav class="nav-links" id="navLinks">
-        <a href="{{ url_for('index') }}" class="{% if request.endpoint == 'index' %}active{% endif %}">Home</a>
-        <a href="{{ url_for('search') }}" class="{% if request.endpoint == 'search' %}active{% endif %}">Browse</a>
-        <a href="{{ url_for('dashboard') }}" class="{% if request.endpoint == 'dashboard' %}active{% endif %}">
-          Watchlist &amp; Alerts
-          {% if unread_alerts_count > 0 %}
-            <span class="nav-badge">{{ unread_alerts_count }}</span>
-          {% endif %}
-        </a>
-        <a href="{{ url_for('about') }}" class="{% if request.endpoint == 'about' %}active{% endif %}">About</a>
+      <nav class="main-nav" id="mainNav">
+        <form action="{{ url_for('search') }}" method="get" class="header-search" role="search">
+          <input type="search" name="q" value="{{ request.args.get('q', '') }}" placeholder="Search phones, laptops, TVs, groceries..." aria-label="Search products">
+          <button type="submit" aria-label="Search">Search</button>
+        </form>
+
+        <ul class="nav-links">
+          <li><a href="{{ url_for('index') }}" class="{% if request.endpoint == 'index' %}active{% endif %}">Home</a></li>
+          <li><a href="{{ url_for('search') }}" class="{% if request.endpoint == 'search' %}active{% endif %}">Deals</a></li>
+          <li>
+            <a href="{{ url_for('dashboard') }}" class="{% if request.endpoint == 'dashboard' %}active{% endif %}">
+              Watchlist &amp; Alerts
+              {% if unread_alerts > 0 %}
+                <span class="nav-badge" title="{{ unread_alerts }} triggered price alert(s)">{{ unread_alerts }}</span>
+              {% endif %}
+            </a>
+          </li>
+          <li><a href="{{ url_for('about') }}" class="{% if request.endpoint == 'about' %}active{% endif %}">About</a></li>
+        </ul>
 
         <div class="nav-actions">
           <button type="button" id="themeToggle" class="btn-icon" aria-label="Toggle dark mode" title="Toggle dark mode">
-            <span class="theme-icon-sun" aria-hidden="true">☀️</span>
-            <span class="theme-icon-moon" aria-hidden="true">🌙</span>
+            <span class="theme-icon-sun" aria-hidden="true">&#9728;</span>
+            <span class="theme-icon-moon" aria-hidden="true">&#9790;</span>
           </button>
 
           {% if current_user %}
-            <span class="user-pill" title="Signed in as {{ current_user.username }}">
-              {{ current_user.username }}
-            </span>
-            <a href="{{ url_for('logout') }}" class="btn btn-outline btn-sm">Logout</a>
+            <span class="user-pill" title="{{ current_user.email }}">{{ current_user.name.split()[0] }}</span>
+            <form action="{{ url_for('logout') }}" method="post" class="inline-form">
+              <button type="submit" class="btn btn-outline btn-sm">Logout</button>
+            </form>
           {% else %}
             <a href="{{ url_for('login') }}" class="btn btn-outline btn-sm">Login</a>
             <a href="{{ url_for('register') }}" class="btn btn-primary btn-sm">Register</a>
@@ -76,9 +81,9 @@
   <main class="main-content">
     {% with messages = get_flashed_messages(with_categories=true) %}
       {% if messages %}
-        <div class="container flash-stack">
+        <div class="container flash-stack" role="status" aria-live="polite">
           {% for category, message in messages %}
-            <div class="flash flash-{{ category }}" role="alert">
+            <div class="flash-alert flash-{{ category }}">
               <span>{{ message }}</span>
               <button type="button" class="flash-close" aria-label="Dismiss">&times;</button>
             </div>
@@ -90,20 +95,21 @@
     {% block content %}{% endblock %}
   </main>
 
-  <footer class="footer">
+  <footer class="site-footer">
     <div class="container footer-inner">
       <div>
-        <strong>Price History Tracker</strong>
-        <p class="muted">Shop Smart. Save More. Buy with Confidence.</p>
+        <strong class="footer-brand">{{ app_name }}</strong>
+        <p class="footer-tagline">{{ app_tagline }}</p>
+      </div>
+      <div class="footer-links">
+        <a href="{{ url_for('index') }}">Home</a>
+        <a href="{{ url_for('search') }}">Browse Products</a>
+        <a href="{{ url_for('dashboard') }}">Watchlist &amp; Alerts</a>
+        <a href="{{ url_for('about') }}">How Detection Works</a>
       </div>
       <div class="footer-meta">
-        <span class="db-pill">DB: {{ db_backend }}</span>
-        <form action="{{ url_for('demo_simulate') }}" method="post" class="inline-form">
-          <button type="submit" class="btn btn-outline btn-sm" title="Simulate a daily price update across all stores">
-            Simulate Daily Price Update
-          </button>
-        </form>
-        <a href="{{ url_for('about') }}">How Detection Works</a>
+        <span>DB Engine: <code>{{ db_backend }}</code></span>
+        <span>&copy; 2026 Price History Tracker</span>
       </div>
     </div>
   </footer>

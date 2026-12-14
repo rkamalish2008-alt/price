@@ -1,147 +1,113 @@
 {% extends "base.html" %}
-{% block title %}Watchlist &amp; Price Alerts{% endblock %}
+{% block title %}Watchlist &amp; Alerts{% endblock %}
 
 {% block content %}
 <section class="section">
   <div class="container">
-    <div class="page-head">
+    <div class="dashboard-header">
       <div>
         <h1>Watchlist &amp; Price Drop Alerts</h1>
-        <p class="muted">Track saved items and get notified the moment prices hit your target.</p>
+        <p class="section-sub">Signed in as <strong>{{ current_user.name }}</strong> ({{ current_user.email }})</p>
       </div>
-      <div class="page-head-actions">
-        <a href="{{ url_for('search') }}" class="btn btn-primary">+ Browse Products</a>
+
+      <div class="dashboard-actions">
+        <form action="{{ url_for('simulate_day') }}" method="post" class="inline-form">
+          <button type="submit" class="btn btn-outline" title="Simulate a new day of store price updates">
+            Simulate Daily Price Update
+          </button>
+        </form>
+        <a href="{{ url_for('search') }}" class="btn btn-primary">+ Browse More Products</a>
       </div>
     </div>
 
-    {% if triggered_unread %}
-      <div class="alert-banner">
-        <div class="alert-banner-content">
-          <strong>{{ triggered_unread|length }} Price Drop Alert{% if triggered_unread|length != 1 %}s{% endif %} Reached!</strong>
-          <ul>
-            {% for a in triggered_unread %}
-              <li>
-                <a href="{{ url_for('product_detail', product_id=a.product_id) }}">{{ a.product_name }}</a>
-                dropped to <strong>Rs. {{ "{:,.0f}".format(a.current_price) }}</strong>
-                (your target: Rs. {{ "{:,.0f}".format(a.target_price) }})
-              </li>
-            {% endfor %}
-          </ul>
+    <!-- In-App Notifications for Triggered Alerts -->
+    {% if triggered_notifications %}
+      <div class="notification-banner">
+        <div class="notification-banner-top">
+          <div>
+            <h2>&#128276; Price Drop Notifications ({{ triggered_notifications | length }})</h2>
+            <p>These products have reached or dropped below your target price!</p>
+          </div>
+          {% if unread_alerts > 0 %}
+            <form action="{{ url_for('mark_alerts_read') }}" method="post">
+              <button type="submit" class="btn btn-sm btn-outline">Mark All Read</button>
+            </form>
+          {% endif %}
         </div>
-        <form action="{{ url_for('alerts_mark_read') }}" method="post">
-          <button type="submit" class="btn btn-outline btn-sm">Mark All Read</button>
-        </form>
+
+        <div class="notification-cards">
+          {% for n in triggered_notifications %}
+            <div class="notification-item {% if not n.is_read %}unread{% endif %}">
+              <div>
+                <strong>{{ n.product.name }}</strong>
+                <p>
+                  Current price <strong>{{ n.product.current_price | inr }}</strong> on {{ n.product.best_store_name }}
+                  reached your target of <strong>{{ n.target_price | inr }}</strong>.
+                </p>
+              </div>
+              <a href="{{ url_for('product_detail', product_id=n.product.id) }}" class="btn btn-success btn-sm">View Deal</a>
+            </div>
+          {% endfor %}
+        </div>
       </div>
     {% endif %}
 
     <!-- Watchlist Section -->
-    <div class="dashboard-block">
-      <div class="section-header">
-        <h2>My Watchlist ({{ watchlist_items|length }})</h2>
+    <div class="panel-card">
+      <div class="panel-header-row">
+        <div>
+          <h2>My Product Watchlist ({{ watchlist_items | length }})</h2>
+          <p class="panel-sub">Track price changes since you saved each item</p>
+        </div>
       </div>
 
       {% if watchlist_items %}
-        <div class="product-grid">
-          {% for p in watchlist_items %}
-            <article class="product-card">
-              <a href="{{ url_for('product_detail', product_id=p.id) }}" class="product-img-wrap">
-                <img src="{{ p.image_url }}" alt="{{ p.name }}" loading="lazy">
-                <span class="badge badge-{{ p.analysis.verdict_color }} badge-floating">
-                  {{ p.analysis.verdict_label }}
-                </span>
-              </a>
-              <div class="product-body">
-                <div class="product-meta">
-                  <span class="cat-pill">{{ p.category }}</span>
-                  <span class="store-hint">{{ p.analysis.cheapest_store }}</span>
-                </div>
-                <h3 class="product-title">
-                  <a href="{{ url_for('product_detail', product_id=p.id) }}">{{ p.name }}</a>
-                </h3>
-
-                <div class="price-row">
-                  <span class="price-current">Rs. {{ "{:,.0f}".format(p.analysis.current_price) }}</span>
-                  <span class="muted small-text">Saved at Rs. {{ "{:,.0f}".format(p.saved_price) }}</span>
-                </div>
-
-                <div class="analyzer-mini">
-                  <span>Change since saved:</span>
-                  {% if p.price_change < -0.5 %}
-                    <strong class="text-green">
-                      -Rs. {{ "{:,.0f}".format(p.price_change | abs) }} ({{ p.price_change_pct }}%)
-                    </strong>
-                  {% elif p.price_change > 0.5 %}
-                    <strong class="text-red">
-                      +Rs. {{ "{:,.0f}".format(p.price_change) }} (+{{ p.price_change_pct }}%)
-                    </strong>
-                  {% else %}
-                    <strong class="muted">No change</strong>
-                  {% endif %}
-                </div>
-
-                <div class="card-footer">
-                  <a href="{{ url_for('product_detail', product_id=p.id) }}" class="btn btn-primary btn-sm">
-                    View Graph
-                  </a>
-                  <form action="{{ url_for('watchlist_remove', product_id=p.id) }}" method="post">
-                    <button type="submit" class="btn btn-outline btn-sm text-red">Remove</button>
-                  </form>
-                </div>
-              </div>
-            </article>
-          {% endfor %}
-        </div>
-      {% else %}
-        <div class="empty-state">
-          <h3>Your watchlist is empty</h3>
-          <p class="muted">Save products while browsing to monitor their price changes at a glance.</p>
-          <a href="{{ url_for('search') }}" class="btn btn-primary">Explore Products</a>
-        </div>
-      {% endif %}
-    </div>
-
-    <!-- Price Drop Alerts Table -->
-    <div class="dashboard-block card">
-      <div class="section-header">
-        <div>
-          <h2>Price Drop Alerts ({{ alerts|length }})</h2>
-          <p class="muted small-text">Alerts trigger automatically whenever any tracked store hits your target price.</p>
-        </div>
-      </div>
-
-      {% if alerts %}
         <div class="table-responsive">
-          <table class="comparison-table">
+          <table class="data-table">
             <thead>
               <tr>
                 <th>Product</th>
-                <th>Target Price</th>
-                <th>Current Lowest</th>
-                <th>Status</th>
-                <th>Action</th>
+                <th>Verdict</th>
+                <th>Saved Price</th>
+                <th>Current Price</th>
+                <th>Change</th>
+                <th>Actions</th>
               </tr>
             </thead>
             <tbody>
-              {% for a in alerts %}
+              {% for item in watchlist_items %}
                 <tr>
                   <td>
-                    <a href="{{ url_for('product_detail', product_id=a.product_id) }}">
-                      <strong>{{ a.product_name }}</strong>
-                    </a>
+                    <div class="table-product">
+                      <img src="{{ item.product.image_url }}" alt="{{ item.product.name }}">
+                      <div>
+                        <a href="{{ url_for('product_detail', product_id=item.product.id) }}"><strong>{{ item.product.name }}</strong></a>
+                        <div class="table-sub">{{ item.product.category | cat_label }} &middot; {{ item.product.best_store_name }}</div>
+                      </div>
+                    </div>
                   </td>
-                  <td>Rs. {{ "{:,.0f}".format(a.target_price) }}</td>
-                  <td>Rs. {{ "{:,.0f}".format(a.current_price) }}</td>
                   <td>
-                    {% if a.is_triggered %}
-                      <span class="badge badge-green">Target Reached!</span>
+                    <span class="verdict-badge verdict-{{ item.product.verdict_slug }}">{{ item.product.verdict }}</span>
+                  </td>
+                  <td>{{ item.added_price | inr }}</td>
+                  <td><strong>{{ item.product.current_price | inr }}</strong></td>
+                  <td>
+                    {% if item.delta < 0 %}
+                      <span class="delta-badge delta-down">{{ item.delta | inr }} ({{ item.delta_pct }}%)</span>
+                    {% elif item.delta > 0 %}
+                      <span class="delta-badge delta-up">+{{ item.delta | inr }} (+{{ item.delta_pct }}%)</span>
                     {% else %}
-                      <span class="badge badge-blue">Watching</span>
+                      <span class="delta-badge delta-flat">No change</span>
                     {% endif %}
                   </td>
                   <td>
-                    <form action="{{ url_for('alert_delete', alert_id=a.id) }}" method="post" class="inline-form">
-                      <button type="submit" class="btn btn-outline btn-sm text-red">Delete</button>
-                    </form>
+                    <div class="table-actions">
+                      <a href="{{ url_for('product_detail', product_id=item.product.id) }}" class="btn btn-outline btn-xs">Chart</a>
+                      <form action="{{ url_for('toggle_watchlist', product_id=item.product.id) }}" method="post" class="inline-form">
+                        <input type="hidden" name="next" value="{{ url_for('dashboard') }}">
+                        <button type="submit" class="btn btn-outline-danger btn-xs">Remove</button>
+                      </form>
+                    </div>
                   </td>
                 </tr>
               {% endfor %}
@@ -149,7 +115,68 @@
           </table>
         </div>
       {% else %}
-        <p class="muted">No active price alerts yet. Open any product page to set your target price.</p>
+        <div class="empty-state compact">
+          <p>Your watchlist is empty. Browse products and click <strong>"+ Add to Watchlist"</strong> to monitor prices.</p>
+          <a href="{{ url_for('search') }}" class="btn btn-primary btn-sm">Browse Deals</a>
+        </div>
+      {% endif %}
+    </div>
+
+    <!-- Price Drop Alerts Table -->
+    <div class="panel-card">
+      <div class="panel-header-row">
+        <div>
+          <h2>My Price Drop Alerts ({{ alerts_list | length }})</h2>
+          <p class="panel-sub">Automatic in-app alerts when a product reaches your target price</p>
+        </div>
+      </div>
+
+      {% if alerts_list %}
+        <div class="table-responsive">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Product</th>
+                <th>Target Price</th>
+                <th>Current Lowest</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for al in alerts_list %}
+                <tr>
+                  <td>
+                    <a href="{{ url_for('product_detail', product_id=al.product.id) }}"><strong>{{ al.product.name }}</strong></a>
+                    <div class="table-sub">Best on {{ al.product.best_store_name }}</div>
+                  </td>
+                  <td><strong>{{ al.target_price | inr }}</strong></td>
+                  <td>{{ al.product.current_price | inr }}</td>
+                  <td>
+                    {% if al.is_triggered %}
+                      <span class="status-badge status-triggered">Triggered</span>
+                    {% else %}
+                      <span class="status-badge status-watching">Watching</span>
+                    {% endif %}
+                  </td>
+                  <td>
+                    <div class="table-actions">
+                      <a href="{{ url_for('product_detail', product_id=al.product.id) }}" class="btn btn-outline btn-xs">View</a>
+                      <form action="{{ url_for('delete_alert', alert_id=al.id) }}" method="post" class="inline-form">
+                        <input type="hidden" name="next" value="{{ url_for('dashboard') }}">
+                        <button type="submit" class="btn btn-outline-danger btn-xs">Delete</button>
+                      </form>
+                    </div>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="empty-state compact">
+          <p>No price drop alerts set yet. Open any product page to set your target price.</p>
+        </div>
       {% endif %}
     </div>
   </div>

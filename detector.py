@@ -1,244 +1,258 @@
-"""
-Genuine Discount Detector, Discount Percentage Analyzer, and Best Time to Buy engine.
-Evaluates a product's advertised price and current lowest store price against its
-60-90 day and all-time historical price distribution.
-"""
+"""Genuine Discount Detector, Discount Analyzer, and Best Time to Buy advisor."""
 
 from datetime import datetime, timedelta
-from statistics import mean, median
-from typing import Any
+from statistics import median, mean
 
 
-def _parse_dt(val: Any) -> datetime:
-    """Parse DATETIME string or datetime object into a naive datetime."""
-    if isinstance(val, datetime):
-        return val.replace(tzinfo=None)
-    s = str(val).strip()
-    for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d"):
+def format_inr(amount):
+    """Format a numeric amount as Indian Rupees (e.g., Rs. 14,999)."""
+    value = round(float(amount))
+    s = str(abs(value))
+    if len(s) > 3:
+        last_three = s[-3:]
+        rest = s[:-3]
+        parts = []
+        while len(rest) > 2:
+            parts.insert(0, rest[-2:])
+            rest = rest[:-2]
+        if rest:
+            parts.insert(0, rest)
+        formatted = ",".join(parts) + "," + last_three
+    else:
+        formatted = s
+    prefix = "-Rs. " if value < 0 else "Rs. "
+    return f"{prefix}{formatted}"
+
+
+def _parse_dt(dt_str):
+    """Parse stored SQLite/MySQL datetime string into a datetime object."""
+    if isinstance(dt_str, datetime):
+        return dt_str
+    for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d"):
         try:
-            return datetime.strptime(s[:19], fmt)
+            return datetime.strptime(str(dt_str)[:19], fmt)
         except ValueError:
             continue
     return datetime.now()
 
 
-def analyze_product_pricing(
-    advertised_original_price: float,
-    store_prices: list[dict],
-    history_rows: list[dict],
-) -> dict:
-    """
-    Compute full pricing analytics for a product:
-    - current_price (lowest across stores) & cheapest_store
-    - all-time & 90-day statistics (min, max, avg, median)
-    - Genuine Discount Detector verdict ("genuine", "misleading", "fake") + explanation
-    - Discount Percentage Analyzer (advertised % vs actual %)
-    - Best Time to Buy recommendation ("Buy Now" vs "Wait") + reasoning
-    """
-    adv_mrp = float(advertised_original_price)
+def analyze_product_pricing(product, history_rows):
+    """Analyze price history and return verdict, discount stats, and buy advice.
 
-    if store_prices:
-        cheapest = min(store_prices, key=lambda r: float(r["price"]))
-        current_price = float(cheapest["price"])
-        cheapest_store = cheapest["store_name"]
-    elif history_rows:
-        current_price = float(history_rows[-1]["price"])
-        cheapest_store = "Store"
-    else:
-        current_price = adv_mrp
-        cheapest_store = "Store"
+    Args:
+        product: dict containing at least `advertised_original_price`.
+        history_rows: list of dicts from `price_history` joined with `stores`,
+            ordered chronologically (or any order; sorted internally).
+
+    Returns:
+        dict with keys:
+          current_price, best_store_name, advertised_original_price,
+          advertised_discount_pct, actual_discount_pct,
+          verdict, verdict_slug, verdict_explanation,
+          buy_advice, buy_advice_slug, buy_advice_reason,
+          stats_7d, stats_30d, stats_90d, stats_all,
+          price_change_7d_pct, trend_label
+    """
+    advertised_orig = float(product["advertised_original_price"])
 
     if not history_rows:
         return {
-            "current_price": current_price,
-            "cheapest_store": cheapest_store,
-            "advertised_original_price": adv_mrp,
-            "lowest_price": current_price,
-            "highest_price": adv_mrp,
-            "average_price": current_price,
-            "median_90d": current_price,
+            "current_price": advertised_orig,
+            "best_store_name": "N/A",
+            "advertised_original_price": advertised_orig,
             "advertised_discount_pct": 0.0,
             "actual_discount_pct": 0.0,
-            "real_savings": 0.0,
-            "verdict": "misleading",
-            "verdict_label": "Slightly Misleading",
-            "verdict_color": "yellow",
-            "verdict_explanation": "Not enough historical price data yet to verify this discount.",
+            "verdict": "Slightly Misleading",
+            "verdict_slug": "misleading",
+            "verdict_explanation": "Insufficient price history available yet.",
             "buy_advice": "Wait",
-            "buy_advice_color": "yellow",
-            "buy_advice_reason": "Track this product for a few more days to establish a price baseline.",
+            "buy_advice_slug": "wait",
+            "buy_advice_reason": "Not enough historical data to verify whether this is a low price.",
+            "stats_7d": {"low": advertised_orig, "high": advertised_orig, "avg": advertised_orig},
+            "stats_30d": {"low": advertised_orig, "high": advertised_orig, "avg": advertised_orig},
+            "stats_90d": {"low": advertised_orig, "high": advertised_orig, "avg": advertised_orig},
+            "stats_all": {"low": advertised_orig, "high": advertised_orig, "avg": advertised_orig},
+            "price_change_7d_pct": 0.0,
+            "trend_label": "Stable",
         }
 
-    # Build daily minimum price across all stores so multi-store noise doesn't skew stats
-    daily_min_map: dict[str, tuple[datetime, float]] = {}
+    # Group by date (YYYY-MM-DD) to find the daily lowest available market price
+    daily_best = {}
     for row in history_rows:
         dt = _parse_dt(row["recorded_at"])
         day_key = dt.strftime("%Y-%m-%d")
         price = float(row["price"])
-        if day_key not in daily_min_map or price < daily_min_map[day_key][1]:
-            daily_min_map[day_key] = (dt, price)
+        store_name = row.get("store_name", "Store")
+        if day_key not in daily_best or price < daily_best[day_key]["price"]:
+            daily_best[day_key] = {"date": dt, "price": price, "store_name": store_name}
 
-    daily_series = sorted(daily_min_map.values(), key=lambda x: x[0])
-    all_prices = [p for _, p in daily_series]
-    latest_dt = daily_series[-1][0]
+    sorted_days = sorted(daily_best.keys())
+    daily_series = [daily_best[d] for d in sorted_days]
 
-    # 60-90 day window (up to 90 days back from latest recorded point)
-    cutoff_90d = latest_dt - timedelta(days=90)
-    prices_90d = [p for dt, p in daily_series if dt >= cutoff_90d]
-    if not prices_90d:
-        prices_90d = all_prices
+    latest_entry = daily_series[-1]
+    latest_date = latest_entry["date"]
+    current_price = latest_entry["price"]
+    best_store_name = latest_entry["store_name"]
 
-    # Pre-sale baseline (days 8 to 90 ago) to catch "inflate right before sale" tricks
-    cutoff_7d = latest_dt - timedelta(days=7)
-    pre_sale_prices = [p for dt, p in daily_series if cutoff_90d <= dt < cutoff_7d]
-    if not pre_sale_prices:
-        pre_sale_prices = prices_90d
+    def _window_prices(days):
+        if days is None:
+            return [e["price"] for e in daily_series]
+        cutoff = latest_date - timedelta(days=days)
+        vals = [e["price"] for e in daily_series if e["date"] >= cutoff]
+        return vals or [current_price]
 
-    lowest_price = round(min(all_prices), 2)
-    highest_price = round(max(all_prices), 2)
-    average_price = round(mean(all_prices), 2)
-    avg_90d = round(mean(prices_90d), 2)
-    median_90d = round(median(prices_90d), 2)
-    pre_sale_median = round(median(pre_sale_prices), 2)
-    max_pre_sale = max(pre_sale_prices)
+    def _calc_stats(prices):
+        return {
+            "low": round(min(prices), 2),
+            "high": round(max(prices), 2),
+            "avg": round(mean(prices), 2),
+            "median": round(median(prices), 2),
+        }
 
-    # Discount Percentage Analyzer
-    if adv_mrp > 0:
-        advertised_discount_pct = round(max(0.0, ((adv_mrp - current_price) / adv_mrp) * 100), 1)
+    prices_7d = _window_prices(7)
+    prices_30d = _window_prices(30)
+    prices_90d = _window_prices(90)
+    prices_all = _window_prices(None)
+
+    stats_7d = _calc_stats(prices_7d)
+    stats_30d = _calc_stats(prices_30d)
+    stats_90d = _calc_stats(prices_90d)
+    stats_all = _calc_stats(prices_all)
+
+    median_90 = stats_90d["median"]
+    high_90 = stats_90d["high"]
+    low_90 = stats_90d["low"]
+    avg_90 = stats_90d["avg"]
+
+    # Historical prices excluding the latest day (to inspect pre-sale baseline)
+    baseline_90 = prices_90d[:-1] if len(prices_90d) > 5 else prices_90d
+    baseline_days = len(baseline_90)
+
+    # How many days in the last 90 days was the advertised original price actually charged?
+    # Allow a 4% tolerance for minor store rounding.
+    days_at_orig = sum(1 for p in baseline_90 if p >= advertised_orig * 0.96)
+    orig_charge_ratio = days_at_orig / baseline_days if baseline_days > 0 else 0.0
+
+    # How many days was the price near or below the current price (or near median)?
+    days_near_median_or_lower = sum(1 for p in baseline_90 if p <= median_90 * 1.03)
+
+    # Discount percentages
+    if advertised_orig > 0:
+        advertised_discount_pct = max(0.0, round((advertised_orig - current_price) / advertised_orig * 100, 1))
     else:
         advertised_discount_pct = 0.0
 
-    if median_90d > 0:
-        actual_discount_pct = round(((median_90d - current_price) / median_90d) * 100, 1)
+    if median_90 > 0:
+        actual_discount_pct = round((median_90 - current_price) / median_90 * 100, 1)
     else:
         actual_discount_pct = 0.0
 
-    real_savings = round(median_90d - current_price, 2)
+    # -------------------------------------------------------------------------
+    # GENUINE DISCOUNT DETECTOR
+    # -------------------------------------------------------------------------
+    near_90_low = current_price <= low_90 * 1.06
+    meaningful_drop_from_median = current_price <= median_90 * 0.90
+    orig_rarely_charged = orig_charge_ratio < 0.10 and advertised_orig > median_90 * 1.08
+    no_real_drop = current_price >= median_90 * 0.97
 
-    # --- Genuine Discount Detector ---
-    # Check how many days in the 90-day window the item actually sold near (>= 95%) the advertised original price
-    days_near_adv = sum(1 for p in prices_90d if p >= adv_mrp * 0.95)
-    pct_days_near_adv = days_near_adv / len(prices_90d)
-
-    # Check if there was a sudden short pre-sale spike in the last 7 days while pre-sale prices were low
-    recent_prices = [p for dt, p in daily_series if dt >= cutoff_7d]
-    had_recent_spike = bool(recent_prices and max(recent_prices) >= pre_sale_median * 1.15 and max_pre_sale < adv_mrp * 0.92)
-
-    # Genuine vs Slightly Misleading vs Fake logic
-    is_near_hist_low = current_price <= lowest_price * 1.05
-    meaningful_drop_vs_median = current_price <= pre_sale_median * 0.89  # >= 11% real drop
-
-    if (
-        (had_recent_spike and current_price >= pre_sale_median * 0.95)
-        or (current_price >= pre_sale_median * 0.97 and advertised_discount_pct >= 15)
-        or (pct_days_near_adv < 0.05 and adv_mrp > pre_sale_median * 1.25 and actual_discount_pct < 5)
-    ):
-        verdict = "fake"
-        verdict_label = "Fake Discount"
-        verdict_color = "red"
-        usual_days = len(pre_sale_prices)
-        if had_recent_spike:
+    if no_real_drop or (orig_rarely_charged and actual_discount_pct < 6.0):
+        verdict = "Fake Discount"
+        verdict_slug = "fake"
+        if days_at_orig == 0:
             verdict_explanation = (
-                f"Price was bumped up briefly before this sale. It already sold around "
-                f"Rs. {pre_sale_median:,.0f} for most of the last {usual_days} days."
+                f"Price was already around {format_inr(median_90)} for {days_near_median_or_lower} days "
+                f"before this sale. The {format_inr(advertised_orig)} original price was never charged."
             )
-        elif current_price >= pre_sale_median * 0.97:
+        elif days_at_orig <= 8:
             verdict_explanation = (
-                f"Price was already Rs. {pre_sale_median:,.0f} for {usual_days} days before this sale — "
-                f"the Rs. {adv_mrp:,.0f} original price was rarely charged."
+                f"Advertised price {format_inr(advertised_orig)} was only charged for {days_at_orig} days "
+                f"in the last {baseline_days} days; typical price was already {format_inr(median_90)}."
             )
         else:
             verdict_explanation = (
-                f"Advertised Rs. {adv_mrp:,.0f} price was charged on less than 5% of the past 90 days "
-                f"(typical price: Rs. {pre_sale_median:,.0f})."
+                f"Current price {format_inr(current_price)} is not a real drop — the 90-day median price "
+                f"was {format_inr(median_90)}."
             )
-    elif is_near_hist_low and meaningful_drop_vs_median and (pct_days_near_adv >= 0.12 or actual_discount_pct >= 14):
-        verdict = "genuine"
-        verdict_label = "Genuine Discount"
-        verdict_color = "green"
+    elif near_90_low and meaningful_drop_from_median and orig_charge_ratio >= 0.12:
+        verdict = "Genuine Discount"
+        verdict_slug = "genuine"
         verdict_explanation = (
-            f"Real price drop! Current Rs. {current_price:,.0f} is within 5% of the all-time low "
-            f"(Rs. {lowest_price:,.0f}) and {abs(actual_discount_pct):.0f}% below its usual Rs. {median_90d:,.0f} price."
+            f"Genuine deal: {format_inr(current_price)} is near the 90-day low of {format_inr(low_90)} "
+            f"and {actual_discount_pct:.1f}% below the 90-day median of {format_inr(median_90)}."
+        )
+    elif near_90_low and actual_discount_pct >= 12.0 and high_90 >= advertised_orig * 0.92:
+        verdict = "Genuine Discount"
+        verdict_slug = "genuine"
+        verdict_explanation = (
+            f"Real drop verified: price previously reached {format_inr(high_90)} and stayed around "
+            f"{format_inr(median_90)}, now near the 90-day low of {format_inr(low_90)}."
         )
     else:
-        verdict = "misleading"
-        verdict_label = "Slightly Misleading"
-        verdict_color = "yellow"
-        if advertised_discount_pct > actual_discount_pct + 8:
+        verdict = "Slightly Misleading"
+        verdict_slug = "misleading"
+        if orig_rarely_charged:
             verdict_explanation = (
-                f"Advertised {advertised_discount_pct:.0f}% off compares against a high Rs. {adv_mrp:,.0f} MRP. "
-                f"Real savings vs. the 90-day typical price (Rs. {median_90d:,.0f}) is {max(0.0, actual_discount_pct):.0f}%."
+                f"Advertised {advertised_discount_pct:.0f}% off uses an inflated {format_inr(advertised_orig)} "
+                f"tag (charged only {days_at_orig} days). Real discount vs typical {format_inr(median_90)} is {max(0.0, actual_discount_pct):.1f}%."
             )
         else:
             verdict_explanation = (
-                f"Modest discount: current price is Rs. {current_price:,.0f} vs. a 90-day median of "
-                f"Rs. {median_90d:,.0f} (lowest recorded: Rs. {lowest_price:,.0f})."
+                f"Modest savings of {max(0.0, actual_discount_pct):.1f}% vs typical {format_inr(median_90)}, "
+                f"though the 90-day lowest price was {format_inr(low_90)}."
             )
 
-    # --- Best Time to Buy ("Buy Now" vs "Wait") ---
-    cutoff_14d = latest_dt - timedelta(days=14)
-    week_curr = [p for dt, p in daily_series if dt >= cutoff_7d]
-    week_prev = [p for dt, p in daily_series if cutoff_14d <= dt < cutoff_7d]
-    trend_pct = 0.0
-    if week_curr and week_prev and mean(week_prev) > 0:
-        trend_pct = ((mean(week_curr) - mean(week_prev)) / mean(week_prev)) * 100
+    # -------------------------------------------------------------------------
+    # BEST TIME TO BUY ADVISOR & TREND
+    # -------------------------------------------------------------------------
+    price_7d_ago = prices_7d[0] if prices_7d else current_price
+    price_change_7d_pct = round(((current_price - price_7d_ago) / price_7d_ago * 100), 1) if price_7d_ago else 0.0
 
-    pct_below_avg = ((avg_90d - current_price) / avg_90d) * 100 if avg_90d > 0 else 0.0
+    if current_price < stats_7d["avg"] * 0.985:
+        trend_label = "Falling"
+    elif current_price > stats_7d["avg"] * 1.015:
+        trend_label = "Rising"
+    else:
+        trend_label = "Stable"
 
-    if current_price <= lowest_price * 1.04:
+    if (current_price <= low_90 * 1.05 and current_price <= avg_90 * 0.94) or (
+        verdict == "Genuine Discount" and current_price <= stats_30d["avg"] * 0.96
+    ):
         buy_advice = "Buy Now"
-        buy_advice_color = "green"
+        buy_advice_slug = "buy"
         buy_advice_reason = (
-            f"At or near its lowest recorded price (Rs. {lowest_price:,.0f}) and "
-            f"{max(0.0, pct_below_avg):.0f}% below the 90-day average."
-        )
-    elif avg_90d > 0 and current_price <= avg_90d * 0.93 and trend_pct >= -3.0:
-        buy_advice = "Buy Now"
-        buy_advice_color = "green"
-        buy_advice_reason = (
-            f"Priced {max(0.0, pct_below_avg):.0f}% below the 90-day average "
-            f"(Rs. {avg_90d:,.0f}) with stable recent pricing."
-        )
-    elif trend_pct <= -4.0 and current_price > lowest_price * 1.08:
-        buy_advice = "Wait"
-        buy_advice_color = "yellow"
-        buy_advice_reason = (
-            f"Prices are actively trending down ({trend_pct:.1f}% over 2 weeks) and have hit "
-            f"Rs. {lowest_price:,.0f} before — consider setting a price alert."
-        )
-    elif current_price > avg_90d * 1.01:
-        buy_advice = "Wait"
-        buy_advice_color = "red"
-        buy_advice_reason = (
-            f"Currently above the 90-day average of Rs. {avg_90d:,.0f}. "
-            f"Wait for a dip toward Rs. {lowest_price:,.0f}."
+            f"Current price ({format_inr(current_price)}) is within 5% of the 90-day low ({format_inr(low_90)}) "
+            f"and well below the 90-day average ({format_inr(avg_90)}). Trend is {trend_label.lower()}."
         )
     else:
         buy_advice = "Wait"
-        buy_advice_color = "yellow"
-        buy_advice_reason = (
-            f"Hovering near its usual price (Rs. {median_90d:,.0f}). "
-            f"Historically drops to Rs. {lowest_price:,.0f} during sales."
-        )
+        buy_advice_slug = "wait"
+        if current_price > avg_90:
+            buy_advice_reason = (
+                f"Current price ({format_inr(current_price)}) is above the 90-day average ({format_inr(avg_90)}). "
+                f"Wait for a drop closer to the 90-day low of {format_inr(low_90)}."
+            )
+        else:
+            buy_advice_reason = (
+                f"Price ({format_inr(current_price)}) is close to its typical level (avg {format_inr(avg_90)}), "
+                f"while the 90-day low was {format_inr(low_90)}. Setting a price alert is recommended."
+            )
 
     return {
         "current_price": round(current_price, 2),
-        "cheapest_store": cheapest_store,
-        "advertised_original_price": round(adv_mrp, 2),
-        "lowest_price": lowest_price,
-        "highest_price": highest_price,
-        "average_price": average_price,
-        "avg_90d": avg_90d,
-        "median_90d": median_90d,
+        "best_store_name": best_store_name,
+        "advertised_original_price": round(advertised_orig, 2),
         "advertised_discount_pct": advertised_discount_pct,
         "actual_discount_pct": actual_discount_pct,
-        "real_savings": real_savings,
-        "trend_pct": round(trend_pct, 1),
         "verdict": verdict,
-        "verdict_label": verdict_label,
-        "verdict_color": verdict_color,
+        "verdict_slug": verdict_slug,
         "verdict_explanation": verdict_explanation,
         "buy_advice": buy_advice,
-        "buy_advice_color": buy_advice_color,
+        "buy_advice_slug": buy_advice_slug,
         "buy_advice_reason": buy_advice_reason,
+        "stats_7d": stats_7d,
+        "stats_30d": stats_30d,
+        "stats_90d": stats_90d,
+        "stats_all": stats_all,
+        "price_change_7d_pct": price_change_7d_pct,
+        "trend_label": trend_label,
     }

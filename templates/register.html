@@ -2,69 +2,38 @@
 {% block title %}Register{% endblock %}
 
 {% block content %}
-<section class="section">
-  <div class="container auth-container">
-    <div class="card auth-card">
+<section class="section auth-section">
+  <div class="container">
+    <div class="auth-card">
       <h1>Create Your Account</h1>
-      <p class="muted">Save products to your watchlist and set automated price drop alerts.</p>
+      <p class="auth-sub">Save products to your watchlist and receive instant price drop notifications.</p>
 
       <form action="{{ url_for('register') }}" method="post" class="auth-form">
-        <div class="form-group">
-          <label for="username">Username</label>
-          <input
-            id="username"
-            type="text"
-            name="username"
-            value="{{ username or '' }}"
-            placeholder="letters, numbers, underscores (min 3)"
-            minlength="3"
-            maxlength="40"
-            required
-          >
+        <div class="form-field">
+          <label for="name">Full Name</label>
+          <input type="text" id="name" name="name" value="{{ form_data.name or '' }}" required minlength="2" placeholder="e.g. Priya Nair" autocomplete="name">
         </div>
 
-        <div class="form-group">
+        <div class="form-field">
           <label for="email">Email Address</label>
-          <input
-            id="email"
-            type="email"
-            name="email"
-            value="{{ email or '' }}"
-            placeholder="you@example.com"
-            required
-          >
+          <input type="email" id="email" name="email" value="{{ form_data.email or '' }}" required placeholder="you@example.com" autocomplete="email">
         </div>
 
-        <div class="form-group">
-          <label for="password">Password</label>
-          <input
-            id="password"
-            type="password"
-            name="password"
-            placeholder="Minimum 6 characters"
-            minlength="6"
-            required
-          >
+        <div class="form-field">
+          <label for="password">Password (min 6 characters)</label>
+          <input type="password" id="password" name="password" required minlength="6" placeholder="Create a password" autocomplete="new-password">
         </div>
 
-        <div class="form-group">
+        <div class="form-field">
           <label for="confirm_password">Confirm Password</label>
-          <input
-            id="confirm_password"
-            type="password"
-            name="confirm_password"
-            placeholder="Re-enter your password"
-            minlength="6"
-            required
-          >
+          <input type="password" id="confirm_password" name="confirm_password" required minlength="6" placeholder="Re-enter password" autocomplete="new-password">
         </div>
 
-        <button type="submit" class="btn btn-primary btn-block">Create Account</button>
+        <button type="submit" class="btn btn-primary btn-full">Create Account</button>
       </form>
 
       <p class="auth-switch">
-        Already have an account?
-        <a href="{{ url_for('login') }}">Login here</a>
+        Already have an account? <a href="{{ url_for('login') }}">Log in here</a>
       </p>
     </div>
   </div>

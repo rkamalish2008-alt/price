@@ -1,27 +1,37 @@
-"""
-Application configuration for Price History Tracker.
-Switch DB_BACKEND between "sqlite" and "mysql" to change the database engine.
+"""Application configuration for Price History Tracker.
+
+Switch between SQLite and MySQL by changing the single DB_BACKEND value below
+(or setting the DB_BACKEND environment variable to "mysql" or "sqlite").
 """
 
 import os
 
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
 
-# Single configuration switch: "sqlite" or "mysql"
-DB_BACKEND = os.environ.get("DB_BACKEND", "sqlite").lower()
 
-# SQLite configuration (default when MySQL is not installed)
-SQLITE_PATH = os.environ.get("SQLITE_PATH", os.path.join(BASE_DIR, "price_tracker.db"))
+class Config:
+    """Central configuration object loaded by Flask and database utilities."""
 
-# MySQL configuration (used when DB_BACKEND == "mysql")
-MYSQL_CONFIG = {
-    "host": os.environ.get("MYSQL_HOST", "localhost"),
-    "port": int(os.environ.get("MYSQL_PORT", 3306)),
-    "user": os.environ.get("MYSQL_USER", "root"),
-    "password": os.environ.get("MYSQL_PASSWORD", ""),
-    "database": os.environ.get("MYSQL_DATABASE", "price_tracker"),
-    "charset": "utf8mb4",
-}
+    # -------------------------------------------------------------------------
+    # SINGLE CONFIG SWITCH: Change "sqlite" to "mysql" to use MySQL instead.
+    # -------------------------------------------------------------------------
+    DB_BACKEND = os.getenv("DB_BACKEND", "sqlite").lower()
 
-# Flask session secret key
-SECRET_KEY = os.environ.get("SECRET_KEY", "price-history-tracker-dev-secret-change-in-prod")
+    # SQLite configuration (default when MySQL is not installed locally)
+    SQLITE_PATH = os.getenv("SQLITE_PATH", os.path.join(BASE_DIR, "price_tracker.db"))
+
+    # MySQL configuration (used when DB_BACKEND == "mysql")
+    MYSQL_CONFIG = {
+        "host": os.getenv("MYSQL_HOST", "localhost"),
+        "port": int(os.getenv("MYSQL_PORT", "3306")),
+        "user": os.getenv("MYSQL_USER", "root"),
+        "password": os.getenv("MYSQL_PASSWORD", ""),
+        "database": os.getenv("MYSQL_DATABASE", "price_history_tracker"),
+    }
+
+    # Flask session secret key (override in production via SECRET_KEY env var)
+    SECRET_KEY = os.getenv("SECRET_KEY", "dev-price-history-tracker-secret-key-change-me")
+
+    # Application branding
+    APP_NAME = "Price History Tracker"
+    APP_TAGLINE = "Shop Smart. Save More. Buy with Confidence."

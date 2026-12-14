@@ -1,33 +1,57 @@
 /**
- * Global UI interactions: Dark mode toggle, mobile nav drawer, flash dismissal.
+ * Price History Tracker - Global UI interactions
+ * Handles dark mode persistence, mobile menu, flash dismissal, and demo login helper.
  */
+
 (function () {
-  const themeBtn = document.getElementById('themeToggle');
-  if (themeBtn) {
-    themeBtn.addEventListener('click', function () {
-      const root = document.documentElement;
-      const isDark = root.getAttribute('data-theme') === 'dark';
-      const next = isDark ? 'light' : 'dark';
-      root.setAttribute('data-theme', next);
-      localStorage.setItem('pht-theme', next);
-      // Notify chart.js controller if present on the page
-      window.dispatchEvent(new CustomEvent('pht:theme-change', { detail: { theme: next } }));
+  "use strict";
+
+  // 1. Dark Mode Toggle
+  var themeToggle = document.getElementById("themeToggle");
+  if (themeToggle) {
+    themeToggle.addEventListener("click", function () {
+      var root = document.documentElement;
+      var current = root.getAttribute("data-theme") === "dark" ? "dark" : "light";
+      var next = current === "dark" ? "light" : "dark";
+      root.setAttribute("data-theme", next);
+      try {
+        localStorage.setItem("pht-theme", next);
+      } catch (e) {}
+      window.dispatchEvent(new CustomEvent("pht:themechange", { detail: { theme: next } }));
     });
   }
 
-  const navToggle = document.getElementById('navToggle');
-  const navLinks = document.getElementById('navLinks');
-  if (navToggle && navLinks) {
-    navToggle.addEventListener('click', function () {
-      const open = navLinks.classList.toggle('is-open');
-      navToggle.setAttribute('aria-expanded', String(open));
+  // 2. Mobile Navigation Toggle
+  var navToggle = document.getElementById("navToggle");
+  var mainNav = document.getElementById("mainNav");
+  if (navToggle && mainNav) {
+    navToggle.addEventListener("click", function () {
+      var isOpen = mainNav.classList.toggle("open");
+      navToggle.setAttribute("aria-expanded", String(isOpen));
     });
   }
 
-  document.querySelectorAll('.flash-close').forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      const flash = btn.closest('.flash');
-      if (flash) flash.remove();
+  // 3. Dismiss Flash Messages
+  var closeBtns = document.querySelectorAll(".flash-close");
+  closeBtns.forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var alertEl = btn.closest(".flash-alert");
+      if (alertEl) {
+        alertEl.remove();
+      }
     });
   });
+
+  // 4. Demo Login Quick-Fill Helper
+  var fillDemoBtn = document.getElementById("fillDemoBtn");
+  if (fillDemoBtn) {
+    fillDemoBtn.addEventListener("click", function () {
+      var emailInput = document.getElementById("email");
+      var passInput = document.getElementById("password");
+      if (emailInput && passInput) {
+        emailInput.value = "demo@pricetracker.in";
+        passInput.value = "Demo@123";
+      }
+    });
+  }
 })();

@@ -1,63 +1,102 @@
-# price-
+# Price History Tracker
 
 **Shop Smart. Save More. Buy with Confidence.**
 
-A full-stack web application built with **Flask**, **HTML/CSS/JavaScript**, **Chart.js**, and **SQLite / MySQL** that helps shoppers verify whether online discounts are genuine or inflated marketing traps.
+Price History Tracker is a full-stack web application built with **Flask**, **HTML/CSS/JavaScript**, **Chart.js**, and a **SQLite / MySQL** dual-compatible database layer. It helps online shoppers, students, and festive sale buyers verify whether an advertised discount is genuine or misleading before buying.
+
+---
 
 ## Features
-- **Product Search & Category Browsing:** Filter across Mobiles, Laptops, TVs, Groceries, and Retail & Audio.
-- **Interactive Price History Graph (Chart.js):** Toggle 7 Days, 30 Days, 3 Months, and All Time views with Lowest, Average, and Highest markers.
-- **Genuine Discount Detector:** Audits advertised original prices against 60–90 day price history to label deals **Genuine Discount** (green), **Slightly Misleading** (yellow), or **Fake Discount** (red) with clear explanations.
-- **Discount Percentage Analyzer:** Compares advertised % off against actual savings vs. the 90-day median.
-- **Multi-Website Price Comparison:** Compares Amazon, Flipkart, and Croma with the cheapest store highlighted.
-- **Best Time to Buy:** Recommends **Buy Now** or **Wait** from price trends, averages, and historical lows.
-- **User Accounts, Watchlist & Price Drop Alerts:** Password-hashed session auth, saved watchlists with price-change tracking, and automated price drop notifications.
-- **Daily Price Simulator:** Run `python simulate_prices.py` (or use the footer button) to simulate live daily price updates and trigger alerts.
+
+- **Product Search & Category Filtering:** Browse and search across Mobiles, Laptops, TVs, Groceries, and Retail with verdict and price sorting.
+- **Interactive Price History Graphs (Chart.js):** Inspect price trends over **7 Days**, **30 Days**, **3 Months**, and **All Time**, with Lowest, Highest, and Average prices highlighted.
+- **Genuine Discount Detector:** Automatically classifies deals as **Genuine Discount** (green), **Slightly Misleading** (yellow), or **Fake Discount** (red) using 60–90 day historical pricing and explains why.
+- **Discount Percentage Analyzer:** Compares the store's advertised discount % against actual savings calculated from the 90-day median price.
+- **Multi-Website Price Comparison:** Compares current prices across **Amazon**, **Flipkart**, and **Croma** with the cheapest option highlighted.
+- **Best Time to Buy Advisor:** Recommends **Buy Now** or **Wait** based on the 7-day trend, 90-day average, and historical low.
+- **Watchlist, Price Drop Alerts & User Accounts:** Register/login with hashed passwords, save items to a watchlist, set target prices, and receive in-app notifications when prices drop.
+- **Daily Price Simulator & Dark Mode:** Includes `simulate_prices.py` (plus a dashboard demo button) to simulate daily price updates and trigger alerts, along with a persistent dark mode toggle.
+
+---
 
 ## Project Structure
+
 ```text
 price/
-├── app.py                  # Flask server, routes, auth, APIs
-├── config.py               # Single-switch DB_BACKEND ("sqlite" | "mysql")
-├── db.py                   # SQLite & MySQL unified database layer
-├── detector.py             # Genuine Discount Detector & Buy/Wait engine
+├── app.py                  # Flask server, routes, auth, API endpoints
+├── config.py               # Single-switch database configuration (DB_BACKEND)
+├── db.py                   # SQLite & MySQL unified database adapter
+├── detector.py             # Genuine Discount Detector & Buy Now/Wait analyzer
 ├── schema.sql              # MySQL database schema
-├── seed_data.py            # Seeds 3 stores, 18 products, 100d history, demo user
-├── simulate_prices.py      # Daily price update & alert trigger script
+├── seed_data.py            # Seeds 18 products with 96 days of history & demo user
+├── simulate_prices.py      # Simulates daily price updates & evaluates alerts
 ├── requirements.txt        # Python dependencies
 ├── static/
-│   ├── css/style.css       # Mobile-first light/dark theme stylesheet
-│   ├── js/main.js          # Dark mode toggle & UI interactions
-│   ├── js/chart.js         # Chart.js graph controller
-│   └── images/             # Local SVG product illustrations
-└── templates/              # Jinja2 HTML pages
+│   ├── css/style.css       # Mobile-first responsive styles + dark mode
+│   ├── js/main.js          # Dark mode toggle, mobile nav, UI helpers
+│   ├── js/product_chart.js # Chart.js line chart & time-range switching
+│   └── images/             # Product category SVG illustrations
+└── templates/              # Jinja2 HTML templates
 ```
 
-## Setup & Run (SQLite — Default)
-1. Create a virtual environment and install dependencies:
+---
+
+## Local Setup (SQLite Default)
+
+MySQL is not required to run locally — the app defaults to **SQLite** (`price_tracker.db`).
+
+1. **Create and activate a virtual environment (recommended):**
    ```powershell
-   python -m venv venv
-   .\venv\Scripts\Activate.ps1
+   python -m venv .venv
+   .\.venv\Scripts\Activate.ps1
+   ```
+
+2. **Install dependencies:**
+   ```powershell
    pip install -r requirements.txt
    ```
-2. Seed the database (optional—`app.py` also auto-seeds on first launch):
+
+3. **Seed the database (18 products, 96 days of history, demo user):**
    ```powershell
    python seed_data.py
    ```
-3. Run the web server:
+
+4. **Run the Flask web application:**
    ```powershell
    python app.py
    ```
-4. Open `http://127.0.0.1:5000` in your browser.
-   - **Demo Login:** username `demo` / password `demo1234`
+
+5. **Open in your browser:**
+   Visit [http://127.0.0.1:5000](http://127.0.0.1:5000)
+
+   **Demo Account:**
+   - Email: `demo@pricetracker.in`
+   - Password: `Demo@123`
+
+6. **Simulate a daily price update (optional):**
+   ```powershell
+   python simulate_prices.py
+   ```
+
+---
 
 ## Switching to MySQL
-1. Run `schema.sql` in your MySQL server to create the `price_tracker` database and tables.
-2. In `config.py`, change `DB_BACKEND` from `"sqlite"` to `"mysql"` (or set environment variable `DB_BACKEND=mysql` along with `MYSQL_HOST`, `MYSQL_USER`, `MYSQL_PASSWORD`, `MYSQL_DATABASE`).
-3. Run `python seed_data.py` and `python app.py`.
 
-## Simulating Daily Price Updates
-Run the simulator script anytime to append new store prices and trigger alerts:
-```powershell
-python simulate_prices.py
-```
+To switch from SQLite to MySQL:
+
+1. Create the MySQL schema:
+   ```powershell
+   mysql -u root -p < schema.sql
+   ```
+
+2. In `config.py`, change the single configuration value:
+   ```python
+   DB_BACKEND = os.getenv("DB_BACKEND", "mysql").lower()
+   ```
+   (Or set the environment variable `$env:DB_BACKEND="mysql"` along with `MYSQL_HOST`, `MYSQL_USER`, `MYSQL_PASSWORD`, and `MYSQL_DATABASE`.)
+
+3. Seed MySQL and start the app:
+   ```powershell
+   python seed_data.py
+   python app.py
+   ```

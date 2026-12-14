@@ -1,438 +1,413 @@
-"""
-Seeds the database with 3 stores, 18 realistic products across mobiles, laptops,
-TVs, groceries, and retail, 100 days of daily price history per store, and a demo user.
+"""Database seeder for Price History Tracker.
+
+Populates 3 stores, 18 realistic products across mobiles, laptops, TVs,
+groceries, and retail with 96 days of price history (including genuine drops,
+fake 'inflate-then-discount' patterns, and slightly misleading offers),
+plus a demo user account with sample watchlist and price drop alerts.
 """
 
 import random
 from datetime import datetime, timedelta
 from werkzeug.security import generate_password_hash
+from db import init_db, query_all, query_one, execute_write, execute_many
 
-import db
 
 STORES = [
-    ("Amazon", "https://www.amazon.in", "#FF9900"),
-    ("Flipkart", "https://www.flipkart.com", "#2874F0"),
-    ("Croma", "https://www.croma.com", "#00A99D"),
+    ("Amazon", "https://www.amazon.in"),
+    ("Flipkart", "https://www.flipkart.com"),
+    ("Croma", "https://www.croma.com"),
 ]
 
 # Pattern types:
-# - "genuine": regular price ~ adv_mrp for first 75-85 days, genuine drop in last 10-15 days
-# - "fake": steady low price for 80+ days, brief pre-sale spike, then "sale" back to usual price against high MRP
-# - "misleading": modest real dip (8-12%) vs median, while advertising inflated MRP discount
+#   "genuine"    -> Charged near advertised_orig regularly, then dropped cleanly to near 90d low.
+#   "fake_flat"  -> Always hovered near base_price; advertised_orig was never charged.
+#   "fake_spike" -> Spiked to advertised_orig for 3-5 days right before sale, then "discounted" back to base_price.
+#   "misleading" -> Modest real discount (~8-11%) from typical price, but inflated advertised_orig claims ~35% off.
 PRODUCTS = [
     # --- MOBILES ---
     {
-        "name": "Apple iPhone 15 (128GB, Black)",
-        "slug": "apple-iphone-15-128gb",
+        "name": "Samsung Galaxy S24 5G (256GB)",
+        "brand": "Samsung",
         "category": "mobiles",
-        "brand": "Apple",
-        "image_url": "/static/images/iphone15.svg",
-        "description": "6.1-inch Super Retina XDR display, A16 Bionic chip, 48MP main camera, USB-C.",
-        "advertised_original_price": 79900,
-        "usual_price": 71900,
-        "current_price": 57999,
+        "description": "6.2-inch Dynamic AMOLED 2X display, Snapdragon flagship processor, 50MP triple camera.",
+        "image_url": "/static/images/mobiles.svg",
+        "advertised_original_price": 79999,
+        "base_price": 74999,
+        "sale_price": 58999,
         "pattern": "genuine",
     },
     {
-        "name": "Samsung Galaxy S24 5G (256GB)",
-        "slug": "samsung-galaxy-s24-5g",
+        "name": "OnePlus Nord CE 4 5G (128GB)",
+        "brand": "OnePlus",
         "category": "mobiles",
-        "brand": "Samsung",
-        "image_url": "/static/images/galaxys24.svg",
-        "description": "6.2-inch Dynamic AMOLED 2X 120Hz display, Galaxy AI features, 50MP triple camera.",
-        "advertised_original_price": 84999,
-        "usual_price": 66999,
-        "current_price": 62999,
+        "description": "6.7-inch 120Hz AMOLED, 100W SUPERVOOC charging, 5500mAh battery.",
+        "image_url": "/static/images/mobiles.svg",
+        "advertised_original_price": 32999,
+        "base_price": 24999,
+        "sale_price": 24499,
+        "pattern": "fake_spike",
+    },
+    {
+        "name": "Apple iPhone 15 (128GB)",
+        "brand": "Apple",
+        "category": "mobiles",
+        "description": "6.1-inch Super Retina XDR display, A16 Bionic chip, 48MP Main camera with USB-C.",
+        "image_url": "/static/images/mobiles.svg",
+        "advertised_original_price": 79900,
+        "base_price": 71900,
+        "sale_price": 64900,
         "pattern": "misleading",
     },
     {
-        "name": "OnePlus 12R 5G (8GB RAM, 256GB)",
-        "slug": "oneplus-12r-5g",
-        "category": "mobiles",
-        "brand": "OnePlus",
-        "image_url": "/static/images/oneplus12r.svg",
-        "description": "Snapdragon 8 Gen 2, 5500mAh battery with 100W SUPERVOOC fast charging, 120Hz ProXDR.",
-        "advertised_original_price": 45999,
-        "usual_price": 37999,
-        "current_price": 37499,
-        "pattern": "fake",
-    },
-    {
-        "name": "Redmi Note 13 Pro 5G (128GB)",
-        "slug": "redmi-note-13-pro-5g",
-        "category": "mobiles",
+        "name": "Redmi Note 13 Pro 5G (256GB)",
         "brand": "Xiaomi",
-        "image_url": "/static/images/redminote13.svg",
-        "description": "200MP OIS camera, 1.5K 120Hz AMOLED display, Snapdragon 7s Gen 2 processor.",
+        "category": "mobiles",
+        "description": "200MP OIS camera, 1.5K CrystalRes AMOLED display, 67W turbo charge.",
+        "image_url": "/static/images/mobiles.svg",
         "advertised_original_price": 28999,
-        "usual_price": 24999,
-        "current_price": 19499,
+        "base_price": 27499,
+        "sale_price": 21999,
         "pattern": "genuine",
     },
+
     # --- LAPTOPS ---
     {
-        "name": "Apple MacBook Air M2 (13.6-inch, 8GB/256GB)",
-        "slug": "apple-macbook-air-m2",
-        "category": "laptops",
+        "name": "Apple MacBook Air M2 (13.6-inch, 16GB/256GB)",
         "brand": "Apple",
-        "image_url": "/static/images/macbookm2.svg",
-        "description": "M2 chip with 8-core CPU, Liquid Retina display, MagSafe 3, up to 18 hours battery.",
-        "advertised_original_price": 114900,
-        "usual_price": 96900,
-        "current_price": 76990,
-        "pattern": "genuine",
-    },
-    {
-        "name": "HP Victus Gaming Laptop (Ryzen 5 / RTX 3050)",
-        "slug": "hp-victus-gaming-ryzen5",
         "category": "laptops",
-        "brand": "HP",
-        "image_url": "/static/images/hpvictus.svg",
-        "description": "15.6-inch FHD 144Hz IPS display, 16GB DDR4 RAM, 512GB NVMe SSD, NVIDIA RTX 3050.",
-        "advertised_original_price": 78999,
-        "usual_price": 59990,
-        "current_price": 58990,
-        "pattern": "fake",
-    },
-    {
-        "name": "Lenovo IdeaPad Slim 5 (Intel Core i5 13th Gen)",
-        "slug": "lenovo-ideapad-slim-5",
-        "category": "laptops",
-        "brand": "Lenovo",
-        "image_url": "/static/images/ideapad5.svg",
-        "description": "14-inch WUXGA OLED display, 16GB LPDDR5, 512GB SSD, backlit keyboard, metal chassis.",
-        "advertised_original_price": 74990,
-        "usual_price": 58490,
-        "current_price": 53990,
-        "pattern": "misleading",
-    },
-    {
-        "name": "ASUS Vivobook 16 (Core i5 / 16GB / 512GB)",
-        "slug": "asus-vivobook-16",
-        "category": "laptops",
-        "brand": "ASUS",
-        "image_url": "/static/images/vivobook16.svg",
-        "description": "16-inch FHD+ anti-glare display, 180-degree lay-flat hinge, fingerprint sensor.",
-        "advertised_original_price": 62990,
-        "usual_price": 52990,
-        "current_price": 43990,
-        "pattern": "genuine",
-    },
-    # --- TVs ---
-    {
-        "name": "Sony Bravia 55-inch 4K Ultra HD Google TV",
-        "slug": "sony-bravia-55-4k",
-        "category": "tvs",
-        "brand": "Sony",
-        "image_url": "/static/images/sonybravia55.svg",
-        "description": "X1 4K Processor, Dolby Audio, Motionflow XR, Apple AirPlay & Google Assistant.",
+        "description": "M2 chip, Liquid Retina display, fanless aluminum chassis, 18-hour battery life.",
+        "image_url": "/static/images/laptops.svg",
         "advertised_original_price": 99900,
-        "usual_price": 66990,
-        "current_price": 52990,
+        "base_price": 94900,
+        "sale_price": 76900,
         "pattern": "genuine",
     },
     {
-        "name": "Samsung Crystal 4K Vivid 43-inch Smart TV",
-        "slug": "samsung-crystal-4k-43",
-        "category": "tvs",
-        "brand": "Samsung",
-        "image_url": "/static/images/samsungtv43.svg",
-        "description": "Crystal Processor 4K, PurColor, Q-Symphony sound, Tizen Smart TV platform.",
-        "advertised_original_price": 49900,
-        "usual_price": 30990,
-        "current_price": 30490,
-        "pattern": "fake",
+        "name": "HP Pavilion 15 Ryzen 5 (16GB/512GB SSD)",
+        "brand": "HP",
+        "category": "laptops",
+        "description": "15.6-inch FHD IPS anti-glare laptop with backlit keyboard and fast charge.",
+        "image_url": "/static/images/laptops.svg",
+        "advertised_original_price": 68990,
+        "base_price": 54990,
+        "sale_price": 53990,
+        "pattern": "fake_flat",
     },
     {
-        "name": "LG 50-inch 4K UHD Smart LED TV",
-        "slug": "lg-50-4k-uhd-tv",
-        "category": "tvs",
-        "brand": "LG",
-        "image_url": "/static/images/lgtv50.svg",
-        "description": "Alpha 5 AI Processor 4K Gen6, HDR10 Pro, Filmmaker Mode, webOS 23.",
+        "name": "Lenovo IdeaPad Slim 3 Intel Core i5 12th Gen",
+        "brand": "Lenovo",
+        "category": "laptops",
+        "description": "Lightweight student laptop with 16GB RAM, 512GB NVMe SSD, and Dolby Audio.",
+        "image_url": "/static/images/laptops.svg",
         "advertised_original_price": 64990,
-        "usual_price": 43990,
-        "current_price": 39990,
+        "base_price": 51990,
+        "sale_price": 46990,
         "pattern": "misleading",
     },
+    {
+        "name": "ASUS Vivobook 16X Creator RTX 3050",
+        "brand": "ASUS",
+        "category": "laptops",
+        "description": "16-inch FHD+ 144Hz display, Intel i5 H-series, NVIDIA RTX 3050 for students & creators.",
+        "image_url": "/static/images/laptops.svg",
+        "advertised_original_price": 79990,
+        "base_price": 74990,
+        "sale_price": 58990,
+        "pattern": "genuine",
+    },
+
+    # --- TVS ---
+    {
+        "name": "LG 55-inch 4K Ultra HD Smart LED TV (UT80)",
+        "brand": "LG",
+        "category": "tvs",
+        "description": "Alpha 5 AI Processor 4K Gen7, HDR10, webOS 24, Filmmaker Mode.",
+        "image_url": "/static/images/tvs.svg",
+        "advertised_original_price": 65990,
+        "base_price": 59990,
+        "sale_price": 44990,
+        "pattern": "genuine",
+    },
+    {
+        "name": "Sony Bravia 43-inch 4K Google TV",
+        "brand": "Sony",
+        "category": "tvs",
+        "description": "X1 4K Processor, Live Color, Dolby Audio, Google TV with voice search.",
+        "image_url": "/static/images/tvs.svg",
+        "advertised_original_price": 59900,
+        "base_price": 42900,
+        "sale_price": 41900,
+        "pattern": "fake_spike",
+    },
+    {
+        "name": "Mi X Series 50-inch 4K Dolby Vision TV",
+        "brand": "Xiaomi",
+        "category": "tvs",
+        "description": "Bezel-less metallic frame, 30W Dolby Audio speakers, PatchWall + Google TV.",
+        "image_url": "/static/images/tvs.svg",
+        "advertised_original_price": 44999,
+        "base_price": 34999,
+        "sale_price": 31499,
+        "pattern": "misleading",
+    },
+
     # --- GROCERIES ---
     {
         "name": "Fortune Sunlite Refined Sunflower Oil (5L Jar)",
-        "slug": "fortune-sunflower-oil-5l",
-        "category": "groceries",
         "brand": "Fortune",
-        "image_url": "/static/images/fortuneoil.svg",
-        "description": "Light and healthy refined sunflower cooking oil fortified with Vitamins A and D.",
-        "advertised_original_price": 950,
-        "usual_price": 675,
-        "current_price": 665,
-        "pattern": "fake",
+        "category": "groceries",
+        "description": "Light, healthy cooking oil fortified with Vitamins A and D, 5-liter family pack.",
+        "image_url": "/static/images/groceries.svg",
+        "advertised_original_price": 920,
+        "base_price": 695,
+        "sale_price": 685,
+        "pattern": "fake_flat",
     },
     {
-        "name": "Daawat Rozana Gold Basmati Rice (5 kg)",
-        "slug": "daawat-basmati-rice-5kg",
+        "name": "Tata Sampann Unpolished Toor Dal (2 kg)",
+        "brand": "Tata Sampann",
         "category": "groceries",
-        "brand": "Daawat",
-        "image_url": "/static/images/daawatrice.svg",
-        "description": "Aged medium-grain basmati rice ideal for everyday biryani, pulao, and steamed meals.",
-        "advertised_original_price": 625,
-        "usual_price": 510,
-        "current_price": 415,
+        "description": "Protein-rich unpolished arhar/toor dal retaining natural taste and nutrition.",
+        "image_url": "/static/images/groceries.svg",
+        "advertised_original_price": 440,
+        "base_price": 410,
+        "sale_price": 329,
         "pattern": "genuine",
     },
     {
-        "name": "Tata Tea Gold Leaf Tea (1 kg Pack)",
-        "slug": "tata-tea-gold-1kg",
+        "name": "India Gate Basmati Rice Classic (5 kg)",
+        "brand": "India Gate",
         "category": "groceries",
-        "brand": "Tata",
-        "image_url": "/static/images/tatatea.svg",
-        "description": "Rich Assam CTC tea blended with 15% gently rolled long aroma leaves.",
-        "advertised_original_price": 680,
-        "usual_price": 530,
-        "current_price": 489,
+        "description": "Aged extra-long grain basmati rice ideal for biryani and daily meals.",
+        "image_url": "/static/images/groceries.svg",
+        "advertised_original_price": 1150,
+        "base_price": 890,
+        "sale_price": 825,
         "pattern": "misleading",
     },
     {
-        "name": "Aashirvaad Shudh Chakki Whole Wheat Atta (10 kg)",
-        "slug": "aashirvaad-atta-10kg",
+        "name": "Happilo Premium California Almonds (1 kg)",
+        "brand": "Happilo",
         "category": "groceries",
-        "brand": "Aashirvaad",
-        "image_url": "/static/images/aashirvaad.svg",
-        "description": "100% whole wheat flour ground using traditional chakki process for soft rotis.",
-        "advertised_original_price": 595,
-        "usual_price": 455,
-        "current_price": 449,
-        "pattern": "fake",
+        "description": "Crunchy, non-pareil raw California almonds packed in resealable freshness pouch.",
+        "image_url": "/static/images/groceries.svg",
+        "advertised_original_price": 1295,
+        "base_price": 849,
+        "sale_price": 835,
+        "pattern": "fake_spike",
     },
-    # --- RETAIL & ACCESSORIES ---
+
+    # --- RETAIL ---
     {
-        "name": "Sony WH-1000XM5 Wireless Noise Cancelling Headphones",
-        "slug": "sony-wh-1000xm5",
-        "category": "retail",
+        "name": "Sony WH-1000XM5 Wireless ANC Headphones",
         "brand": "Sony",
-        "image_url": "/static/images/sonyxm5.svg",
-        "description": "Industry-leading ANC with 8 microphones, 30-hour battery life, multipoint Bluetooth.",
+        "category": "retail",
+        "description": "Industry-leading active noise cancellation, 30-hour battery, multipoint Bluetooth.",
+        "image_url": "/static/images/retail.svg",
         "advertised_original_price": 34990,
-        "usual_price": 29990,
-        "current_price": 22990,
+        "base_price": 31990,
+        "sale_price": 23990,
         "pattern": "genuine",
     },
     {
-        "name": "Philips Essential Air Fryer HD9200 (4.1L)",
-        "slug": "philips-air-fryer-hd9200",
-        "category": "retail",
+        "name": "Philips Air Fryer HD9252/90 (4.1L Digital)",
         "brand": "Philips",
-        "image_url": "/static/images/philipsfryer.svg",
-        "description": "Rapid Air technology for crispy frying with up to 90% less fat, 7 presets.",
-        "advertised_original_price": 9995,
-        "usual_price": 6495,
-        "current_price": 6399,
-        "pattern": "fake",
+        "category": "retail",
+        "description": "Rapid Air Technology with up to 90% less fat, 7 preset touchscreen cooking modes.",
+        "image_url": "/static/images/retail.svg",
+        "advertised_original_price": 11995,
+        "base_price": 7995,
+        "sale_price": 7899,
+        "pattern": "fake_flat",
     },
     {
-        "name": "Nike Revolution 7 Men's Running Shoes",
-        "slug": "nike-revolution-7",
+        "name": "American Tourister 32L Laptop Backpack",
+        "brand": "American Tourister",
         "category": "retail",
-        "brand": "Nike",
-        "image_url": "/static/images/nikerev7.svg",
-        "description": "Soft foam midsole cushioning, breathable mesh upper, durable traction outsole.",
-        "advertised_original_price": 4995,
-        "usual_price": 3795,
-        "current_price": 3395,
+        "description": "Water-resistant college & travel backpack with 3 compartments and padded laptop sleeve.",
+        "image_url": "/static/images/retail.svg",
+        "advertised_original_price": 2800,
+        "base_price": 1799,
+        "sale_price": 1599,
         "pattern": "misleading",
     },
 ]
 
 
-def _round_price(val: float) -> float:
-    """Round prices realistically depending on magnitude."""
-    if val >= 10000:
-        return float(round(val / 100) * 100 - 1) if round(val) % 10 != 0 else float(round(val))
-    if val >= 1000:
-        return float(round(val / 10) * 10)
-    return float(round(val))
+def _generate_daily_price(day_idx, total_days, prod, rng):
+    """Generate a realistic daily market price curve for a product pattern."""
+    orig = float(prod["advertised_original_price"])
+    base = float(prod["base_price"])
+    sale = float(prod["sale_price"])
+    pattern = prod["pattern"]
+    noise = rng.uniform(-0.015, 0.015)
+
+    if pattern == "genuine":
+        # Charged near advertised_orig for ~40 days, then drifted near base, then dropped cleanly
+        if day_idx < 35:
+            price = orig * (0.97 + rng.uniform(-0.02, 0.02))
+        elif day_idx < total_days - 10:
+            price = base * (1.0 + noise)
+        elif day_idx < total_days - 4:
+            # Gradual step-down into the sale
+            progress = (day_idx - (total_days - 10)) / 6.0
+            price = base - (base - sale) * progress
+        else:
+            price = sale * (1.0 + rng.uniform(-0.005, 0.01))
+
+    elif pattern == "fake_flat":
+        # Never charged orig; stayed flat around base_price the whole time
+        if day_idx == total_days - 1:
+            price = sale
+        else:
+            price = base * (1.0 + noise)
+
+    elif pattern == "fake_spike":
+        # Stayed at base_price for ~86 days, spiked to orig for 4 days before sale, then "dropped" to sale (~base)
+        if total_days - 8 <= day_idx <= total_days - 4:
+            price = orig * rng.uniform(0.98, 1.01)
+        elif day_idx == total_days - 1:
+            price = sale
+        else:
+            price = base * (1.0 + noise)
+
+    else:  # "misleading"
+        # Charged around base_price (well below advertised_orig), occasional brief dips, now modest drop
+        if 25 <= day_idx <= 29:
+            # Brief past dip lower than current sale (so 90d low is slightly below today's price)
+            price = sale * 0.91
+        elif day_idx >= total_days - 3:
+            price = sale * (1.0 + rng.uniform(-0.005, 0.005))
+        else:
+            price = base * (1.0 + noise)
+
+    return max(50.0, round(price, 2))
 
 
-def _generate_history_points(
-    rng: random.Random,
-    product: dict,
-    store_ids: list[int],
-    days: int = 100,
-) -> list[tuple[int, float, str]]:
-    """
-    Generate `days` days of realistic price_history tuples: (store_id, price, recorded_at_str).
-    Each store tracks the product with small realistic spreads (+0% to +4%).
-    """
-    # Keep seeded timestamps earlier than current time so live simulations always sort newer
-    now = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
-    adv_mrp = float(product["advertised_original_price"])
-    usual = float(product["usual_price"])
-    curr = float(product["current_price"])
-    pattern = product["pattern"]
+def seed_database(force=False):
+    """Initialize tables and populate sample data if empty (or when force=True)."""
+    init_db()
 
-    rows: list[tuple[int, float, str]] = []
-
-    # Assign which store has the cheapest price today
-    cheapest_idx = rng.randrange(len(store_ids))
-
-    for day_offset in range(days, -1, -1):
-        dt = now - timedelta(days=day_offset)
-        dt_str = dt.strftime("%Y-%m-%d %H:%M:%S")
-
-        # Determine base daily market price according to pattern
-        if pattern == "genuine":
-            if day_offset > 35:
-                # Charged at or near advertised/high price for ~65 days
-                base = adv_mrp * rng.uniform(0.95, 1.0) if day_offset > 65 else usual * rng.uniform(0.98, 1.03)
-            elif day_offset > 12:
-                # Usual market price with small fluctuations
-                base = usual * rng.uniform(0.97, 1.03)
-            elif day_offset > 4:
-                # Gradual drop into genuine sale
-                progress = (12 - day_offset) / 8.0
-                base = usual - (usual - curr) * progress
-            else:
-                # At true historical low right now
-                base = curr * rng.uniform(1.0, 1.015)
-
-        elif pattern == "fake":
-            if 6 <= day_offset <= 10:
-                # Artificial pre-sale price hike ("inflate before discounting")
-                base = adv_mrp * rng.uniform(0.94, 0.99)
-            elif day_offset <= 5:
-                # "Discounted" right back to what it always cost
-                base = curr * rng.uniform(0.995, 1.01)
-            else:
-                # Steady usual price for 85+ days
-                base = usual * rng.uniform(0.98, 1.02)
-
-        else:  # "misleading"
-            if day_offset > 75:
-                base = adv_mrp * rng.uniform(0.90, 0.96)
-            elif day_offset > 8:
-                base = usual * rng.uniform(0.97, 1.04)
-            else:
-                base = curr * rng.uniform(0.99, 1.02)
-
-        for idx, store_id in enumerate(store_ids):
-            if day_offset == 0:
-                # Today's exact snapshot: ensure cheapest store hits `curr`
-                if idx == cheapest_idx:
-                    store_price = curr
-                else:
-                    markup = rng.uniform(1.02, 1.08)
-                    store_price = _round_price(curr * markup)
-            else:
-                # Store-specific small variation around daily market base
-                store_spread = 1.0 + (idx * 0.015) + rng.uniform(-0.012, 0.018)
-                store_price = _round_price(max(10.0, base * store_spread))
-
-            rows.append((store_id, store_price, dt_str))
-
-    return rows
-
-
-def seed_database(force: bool = False) -> None:
-    """Initialize schema and populate sample stores, products, price history, and demo user."""
-    db.init_db()
-
-    existing = db.query_one("SELECT COUNT(*) AS cnt FROM products")
-    if existing and existing["cnt"] > 0 and not force:
-        return
+    existing_products = query_one("SELECT COUNT(*) AS cnt FROM products")
+    if existing_products and existing_products["cnt"] > 0 and not force:
+        return False
 
     if force:
-        db.execute_write("DELETE FROM alerts")
-        db.execute_write("DELETE FROM watchlist")
-        db.execute_write("DELETE FROM price_history")
-        db.execute_write("DELETE FROM products")
-        db.execute_write("DELETE FROM stores")
-        db.execute_write("DELETE FROM users")
-        if db.config.DB_BACKEND == "sqlite":
-            db.execute_write(
-                "DELETE FROM sqlite_sequence WHERE name IN ('users','stores','products','price_history','watchlist','alerts')"
-            )
+        execute_write("DELETE FROM alerts")
+        execute_write("DELETE FROM watchlist")
+        execute_write("DELETE FROM price_history")
+        execute_write("DELETE FROM products")
+        execute_write("DELETE FROM stores")
+        execute_write("DELETE FROM users")
+        try:
+            execute_write("DELETE FROM sqlite_sequence")
+        except Exception:
+            pass
 
-    # Insert stores
-    store_ids: list[int] = []
-    for name, url, color in STORES:
-        row = db.query_one("SELECT id FROM stores WHERE name = ?", (name,))
-        if row:
-            store_ids.append(row["id"])
+    # 1. Insert stores
+    store_ids = {}
+    for name, url in STORES:
+        existing = query_one("SELECT id FROM stores WHERE name = ?", (name,))
+        if existing:
+            store_ids[name] = existing["id"]
         else:
-            sid = db.execute_write(
-                "INSERT INTO stores (name, website_url, badge_color) VALUES (?, ?, ?)",
-                (name, url, color),
+            store_ids[name] = execute_write(
+                "INSERT INTO stores (name, website_url) VALUES (?, ?)", (name, url)
             )
-            store_ids.append(sid)
 
+    # 2. Insert products and 96 days of price history across all 3 stores
     rng = random.Random(42)
+    total_days = 96
+    today = datetime.now().replace(hour=10, minute=0, second=0, microsecond=0)
+    start_date = today - timedelta(days=total_days - 1)
 
-    # Insert products & 100+ days of history
-    all_history_rows: list[tuple[int, int, float, str]] = []
-    seeded_product_ids: list[int] = []
+    history_batch = []
+    product_ids = []
 
-    for prod in PRODUCTS:
-        pid = db.execute_write(
+    for idx, prod in enumerate(PRODUCTS):
+        pid = execute_write(
             """
-            INSERT INTO products
-            (name, slug, category, brand, image_url, description, advertised_original_price)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO products (name, brand, category, description, image_url, advertised_original_price)
+            VALUES (?, ?, ?, ?, ?, ?)
             """,
             (
                 prod["name"],
-                prod["slug"],
-                prod["category"],
                 prod["brand"],
-                prod["image_url"],
+                prod["category"],
                 prod["description"],
+                prod["image_url"],
                 prod["advertised_original_price"],
             ),
         )
-        seeded_product_ids.append(pid)
-        points = _generate_history_points(rng, prod, store_ids, days=100)
-        for sid, price, rec_at in points:
-            all_history_rows.append((pid, sid, price, rec_at))
+        product_ids.append(pid)
 
-    db.execute_many(
+        # Rotate which store is cheapest so comparison table is varied and realistic
+        cheapest_store_idx = idx % len(STORES)
+
+        for day_idx in range(total_days):
+            recorded_at = (start_date + timedelta(days=day_idx)).strftime("%Y-%m-%d %H:%M:%S")
+            market_low = _generate_daily_price(day_idx, total_days, prod, rng)
+
+            for s_idx, (store_name, _) in enumerate(STORES):
+                if s_idx == cheapest_store_idx:
+                    store_price = market_low
+                elif s_idx == (cheapest_store_idx + 1) % len(STORES):
+                    store_price = round(market_low * rng.uniform(1.015, 1.045), 2)
+                else:
+                    store_price = round(market_low * rng.uniform(1.03, 1.075), 2)
+
+                # Round clean integer INR prices for realistic retail display
+                store_price = float(round(store_price))
+                history_batch.append((pid, store_ids[store_name], store_price, recorded_at))
+
+    execute_many(
         "INSERT INTO price_history (product_id, store_id, price, recorded_at) VALUES (?, ?, ?, ?)",
-        all_history_rows,
+        history_batch,
     )
 
-    # Seed demo account so evaluator can test Watchlist & Alerts right away
-    demo_user = db.query_one("SELECT id FROM users WHERE username = ?", ("demo",))
+    # 3. Create a demo user account
+    demo_user = query_one("SELECT id FROM users WHERE email = ?", ("demo@pricetracker.in",))
     if not demo_user:
-        uid = db.execute_write(
-            "INSERT INTO users (username, email, password_hash) VALUES (?, ?, ?)",
-            (
-                "demo",
-                "demo@pricetracker.local",
-                generate_password_hash("demo1234"),
-            ),
+        demo_uid = execute_write(
+            "INSERT INTO users (name, email, password_hash) VALUES (?, ?, ?)",
+            ("Aarav Sharma", "demo@pricetracker.in", generate_password_hash("Demo@123")),
         )
-        # Add 2 watchlist items (MacBook Air M2 & iPhone 15)
-        if len(seeded_product_ids) >= 5:
-            db.execute_write(
-                "INSERT INTO watchlist (user_id, product_id, saved_price) VALUES (?, ?, ?)",
-                (uid, seeded_product_ids[0], 64999.0),
+
+        # Seed 3 watchlist items for demo user
+        if len(product_ids) >= 6:
+            sample_watch = [
+                (demo_uid, product_ids[0], 68999.0),  # Samsung S24 (dropped!)
+                (demo_uid, product_ids[4], 88900.0),  # MacBook Air M2 (dropped!)
+                (demo_uid, product_ids[5], 53990.0),  # HP Pavilion (fake flat)
+            ]
+            for uid, pid, added_p in sample_watch:
+                execute_write(
+                    "INSERT INTO watchlist (user_id, product_id, added_price) VALUES (?, ?, ?)",
+                    (uid, pid, added_p),
+                )
+
+            # Seed 2 alerts: one already triggered, one active waiting for a lower price
+            now_str = today.strftime("%Y-%m-%d %H:%M:%S")
+            execute_write(
+                """
+                INSERT INTO alerts (user_id, product_id, target_price, is_triggered, is_read, triggered_at)
+                VALUES (?, ?, ?, 1, 0, ?)
+                """,
+                (demo_uid, product_ids[0], 60000.0, now_str),
             )
-            db.execute_write(
-                "INSERT INTO watchlist (user_id, product_id, saved_price) VALUES (?, ?, ?)",
-                (uid, seeded_product_ids[4], 84990.0),
-            )
-            # Triggered alert (iPhone 15 target 60000, currently 57999)
-            db.execute_write(
-                "INSERT INTO alerts (user_id, product_id, target_price) VALUES (?, ?, ?)",
-                (uid, seeded_product_ids[0], 60000.0),
-            )
-            # Active waiting alert (Samsung S24 target 55000, currently 62999)
-            db.execute_write(
-                "INSERT INTO alerts (user_id, product_id, target_price) VALUES (?, ?, ?)",
-                (uid, seeded_product_ids[1], 55000.0),
+            execute_write(
+                """
+                INSERT INTO alerts (user_id, product_id, target_price, is_triggered, is_read)
+                VALUES (?, ?, ?, 0, 0)
+                """,
+                (demo_uid, product_ids[2], 62000.0),
             )
 
-    db.check_and_trigger_alerts()
+    return True
 
 
 if __name__ == "__main__":
-    seed_database(force=True)
-    print(f"Seeded database successfully using backend: {db.config.DB_BACKEND}")
+    seeded = seed_database(force=True)
+    products = query_all("SELECT id FROM products")
+    rows = query_one("SELECT COUNT(*) AS cnt FROM price_history")
+    print(f"Seed complete: {len(products)} products, {rows['cnt']} price_history records.")

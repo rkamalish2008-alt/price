@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Server Error{% endblock %}
+
+{% block content %}
+<section class="section">
+  <div class="container">
+    <div class="empty-state">
+      <h1>500 &mdash; Something Went Wrong</h1>
+      <p>An unexpected server error occurred. Please try again in a moment.</p>
+      <a href="{{ url_for('index') }}" class="btn btn-primary">Return Home</a>
+    </div>
+  </div>
+</section>
+{% endblock %}
