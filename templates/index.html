@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+{% block title %}Home{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <div class="container hero-grid">
+    <div class="hero-copy">
+      <span class="eyebrow">90-Day Price Intelligence &amp; Fake Discount Audit</span>
+      <h1>Shop Smart. Save More.<br><span class="text-accent">Buy with Confidence.</span></h1>
+      <p class="hero-subtitle">
+        Don't fall for inflated MRPs and fake festive "80% OFF" tags. Check real historical prices
+        across Amazon, Flipkart, and Croma before you click buy.
+      </p>
+
+      <form action="{{ url_for('search') }}" method="get" class="hero-search">
+        <input
+          type="search"
+          name="q"
+          placeholder="Search any product (e.g., iPhone 15, MacBook, Basmati Rice)..."
+          aria-label="Search products"
+        >
+        <button type="submit" class="btn btn-primary btn-lg">Check Price History</button>
+      </form>
+
+      <div class="quick-tags">
+        <span>Popular:</span>
+        <a href="{{ url_for('search', q='iPhone') }}">iPhone 15</a>
+        <a href="{{ url_for('search', q='MacBook') }}">MacBook Air M2</a>
+        <a href="{{ url_for('search', q='Bravia') }}">Sony Bravia 55"</a>
+        <a href="{{ url_for('search', verdict='fake') }}">Fake Discounts</a>
+        <a href="{{ url_for('search', verdict='genuine') }}">Genuine Deals</a>
+      </div>
+    </div>
+
+    <div class="hero-stats-card">
+      <div class="stat-box">
+        <span class="stat-num">{{ stats.total_products }}</span>
+        <span class="stat-label">Tracked Products</span>
+      </div>
+      <div class="stat-box stat-green">
+        <span class="stat-num">{{ stats.genuine_count }}</span>
+        <span class="stat-label">Verified Genuine Drops</span>
+      </div>
+      <div class="stat-box stat-red">
+        <span class="stat-num">{{ stats.fake_count }}</span>
+        <span class="stat-label">Fake Discounts Flagged</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-num">{{ stats.stores_count }}</span>
+        <span class="stat-label">Stores Compared</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <div class="section-header">
+      <div>
+        <h2>Browse by Category</h2>
+        <p class="muted">Compare electronics, appliances, and everyday groceries</p>
+      </div>
+      <a href="{{ url_for('search') }}" class="link-arrow">View all products &rarr;</a>
+    </div>
+
+    <div class="category-grid">
+      {% for cat in categories %}
+        <a href="{{ url_for('search', category=cat.slug) }}" class="category-card">
+          <span class="cat-title">{{ cat.label }}</span>
+          <span class="cat-sub">Explore price trends &rarr;</span>
+        </a>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<section class="section section-alt">
+  <div class="container">
+    <div class="section-header">
+      <div>
+        <h2>Trending Price Drops &amp; Deal Audits</h2>
+        <p class="muted">Real savings highlighted in green; inflated sale traps exposed in red</p>
+      </div>
+      <a href="{{ url_for('search', sort='discount_desc') }}" class="link-arrow">See all deals &rarr;</a>
+    </div>
+
+    <div class="product-grid">
+      {% for p in trending %}
+        <article class="product-card">
+          <a href="{{ url_for('product_detail', product_id=p.id) }}" class="product-img-wrap">
+            <img src="{{ p.image_url }}" alt="{{ p.name }}" loading="lazy">
+            <span class="badge badge-{{ p.analysis.verdict_color }} badge-floating">
+              {{ p.analysis.verdict_label }}
+            </span>
+          </a>
+          <div class="product-body">
+            <div class="product-meta">
+              <span class="cat-pill">{{ p.category }}</span>
+              <span class="store-hint">Best on {{ p.analysis.cheapest_store }}</span>
+            </div>
+            <h3 class="product-title">
+              <a href="{{ url_for('product_detail', product_id=p.id) }}">{{ p.name }}</a>
+            </h3>
+
+            <div class="price-row">
+              <span class="price-current">Rs. {{ "{:,.0f}".format(p.analysis.current_price) }}</span>
+              <span class="price-mrp">Rs. {{ "{:,.0f}".format(p.advertised_original_price) }}</span>
+              <span class="discount-tag">Adv: {{ p.analysis.advertised_discount_pct }}% off</span>
+            </div>
+
+            <div class="analyzer-mini">
+              <span>Real vs 90d median:</span>
+              <strong class="{% if p.analysis.actual_discount_pct >= 12 %}text-green{% elif p.analysis.actual_discount_pct <= 2 %}text-red{% else %}text-yellow{% endif %}">
+                {% if p.analysis.actual_discount_pct >= 0 %}
+                  {{ p.analysis.actual_discount_pct }}% real savings
+                {% else %}
+                  {{ p.analysis.actual_discount_pct | abs }}% above usual
+                {% endif %}
+              </strong>
+            </div>
+
+            <p class="verdict-snippet">{{ p.analysis.verdict_explanation }}</p>
+
+            <div class="card-footer">
+              <span class="advice-pill advice-{{ p.analysis.buy_advice_color }}">
+                {{ p.analysis.buy_advice }}
+              </span>
+              <a href="{{ url_for('product_detail', product_id=p.id) }}" class="btn btn-outline btn-sm">
+                Inspect Graph
+              </a>
+            </div>
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <div class="section-header center">
+      <div>
+        <h2>How Price History Tracker Works</h2>
+        <p class="muted">Three fast steps before every purchase</p>
+      </div>
+    </div>
+
+    <div class="steps-grid">
+      <div class="step-card">
+        <div class="step-num">1</div>
+        <h3>Search &amp; Compare Stores</h3>
+        <p>Find your product and instantly compare live prices across Amazon, Flipkart, and Croma.</p>
+      </div>
+      <div class="step-card">
+        <div class="step-num">2</div>
+        <h3>Detect Fake Discounts</h3>
+        <p>Our detector audits the advertised MRP against 90 days of real prices to flag inflated sales.</p>
+      </div>
+      <div class="step-card">
+        <div class="step-num">3</div>
+        <h3>Buy Now or Set an Alert</h3>
+        <p>Follow the Buy Now / Wait guidance, or set a target price alert and save items to your watchlist.</p>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

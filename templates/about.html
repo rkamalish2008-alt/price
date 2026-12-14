@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}About{% endblock %}
+
+{% block content %}
+<section class="section">
+  <div class="container about-layout">
+    <div class="card">
+      <span class="eyebrow">Our Mission</span>
+      <h1>About Price History Tracker</h1>
+      <p class="lead">
+        <em>"Shop Smart. Save More. Buy with Confidence."</em>
+      </p>
+
+      <h2>The Problem We Solve</h2>
+      <p>
+        Online shoppers are flooded with flashy "60% OFF" and "Limited Time Deal" banners during
+        festive and flash sales. In reality, retail prices fluctuate constantly—and many sellers
+        temporarily inflate an item's MRP or list price right before a sale to create the illusion
+        of a huge discount.
+      </p>
+
+      <h2>Who It's Built For</h2>
+      <ul class="clean-list">
+        <li><strong>Everyday Online Shoppers</strong> wanting transparency before checkout.</li>
+        <li><strong>Students</strong> stretching tight budgets on laptops, phones, and essentials.</li>
+        <li><strong>Festive Sale Buyers</strong> verifying whether Diwali, Big Billion, or Prime deals are truly worth it.</li>
+      </ul>
+
+      <h2>How Our Genuine Discount Detector Works</h2>
+      <div class="steps-grid mt-sm">
+        <div class="step-card">
+          <div class="badge badge-green">Genuine Discount</div>
+          <p class="mt-sm">Current price sits near the 90-day / all-time low and beats the historical median by a meaningful margin.</p>
+        </div>
+        <div class="step-card">
+          <div class="badge badge-yellow">Slightly Misleading</div>
+          <p class="mt-sm">Modest real discount compared to usual prices, even though the advertised MRP discount looks much larger.</p>
+        </div>
+        <div class="step-card">
+          <div class="badge badge-red">Fake Discount</div>
+          <p class="mt-sm">Advertised original price was rarely or never charged in the past 60–90 days, or price was spiked just before the sale.</p>
+        </div>
+      </div>
+
+      <div class="mt-md">
+        <a href="{{ url_for('search') }}" class="btn btn-primary">Explore Tracked Products</a>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

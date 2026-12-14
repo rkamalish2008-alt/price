@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Login{% endblock %}
+
+{% block content %}
+<section class="section">
+  <div class="container auth-container">
+    <div class="card auth-card">
+      <h1>Welcome Back</h1>
+      <p class="muted">Sign in to view your saved watchlist and price drop notifications.</p>
+
+      <form action="{{ url_for('login') }}" method="post" class="auth-form">
+        <input type="hidden" name="next" value="{{ next_url or '' }}">
+
+        <div class="form-group">
+          <label for="identifier">Username or Email</label>
+          <input
+            id="identifier"
+            type="text"
+            name="identifier"
+            value="{{ identifier or '' }}"
+            placeholder="e.g., demo or you@example.com"
+            required
+          >
+        </div>
+
+        <div class="form-group">
+          <label for="password">Password</label>
+          <input
+            id="password"
+            type="password"
+            name="password"
+            placeholder="Enter your password"
+            required
+          >
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block">Login</button>
+      </form>
+
+      <div class="demo-callout">
+        <strong>Try the Demo Account:</strong><br>
+        Username: <code>demo</code> &bull; Password: <code>demo1234</code>
+      </div>
+
+      <p class="auth-switch">
+        New to Price History Tracker?
+        <a href="{{ url_for('register') }}">Create an account</a>
+      </p>
+    </div>
+  </div>
+</section>
+{% endblock %}

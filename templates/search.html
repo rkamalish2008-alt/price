@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block title %}Search Products{% endblock %}
+
+{% block content %}
+<section class="section">
+  <div class="container">
+    <div class="page-head">
+      <div>
+        <h1>Explore Tracked Products</h1>
+        <p class="muted">
+          Showing {{ products|length }} product{% if products|length != 1 %}s{% endif %}
+          {% if q %} for "<strong>{{ q }}</strong>"{% endif %}
+        </p>
+      </div>
+    </div>
+
+    <form action="{{ url_for('search') }}" method="get" class="filter-bar">
+      <div class="filter-group filter-grow">
+        <label for="q">Keyword</label>
+        <input id="q" type="search" name="q" value="{{ q }}" placeholder="Search product or brand...">
+      </div>
+
+      <div class="filter-group">
+        <label for="category">Category</label>
+        <select id="category" name="category">
+          <option value="">All Categories</option>
+          {% for cat in categories %}
+            <option value="{{ cat.slug }}" {% if selected_category == cat.slug %}selected{% endif %}>
+              {{ cat.label }}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="filter-group">
+        <label for="verdict">Discount Verdict</label>
+        <select id="verdict" name="verdict">
+          <option value="">All Verdicts</option>
+          <option value="genuine" {% if selected_verdict == 'genuine' %}selected{% endif %}>Genuine Discount</option>
+          <option value="misleading" {% if selected_verdict == 'misleading' %}selected{% endif %}>Slightly Misleading</option>
+          <option value="fake" {% if selected_verdict == 'fake' %}selected{% endif %}>Fake Discount</option>
+        </select>
+      </div>
+
+      <div class="filter-group">
+        <label for="sort">Sort By</label>
+        <select id="sort" name="sort">
+          <option value="relevance" {% if sort_by == 'relevance' %}selected{% endif %}>Featured</option>
+          <option value="discount_desc" {% if sort_by == 'discount_desc' %}selected{% endif %}>Highest Real Savings</option>
+          <option value="price_asc" {% if sort_by == 'price_asc' %}selected{% endif %}>Price: Low to High</option>
+          <option value="price_desc" {% if sort_by == 'price_desc' %}selected{% endif %}>Price: High to Low</option>
+        </select>
+      </div>
+
+      <div class="filter-actions">
+        <button type="submit" class="btn btn-primary">Apply</button>
+        <a href="{{ url_for('search') }}" class="btn btn-outline">Reset</a>
+      </div>
+    </form>
+
+    {% if products %}
+      <div class="product-grid">
+        {% for p in products %}
+          <article class="product-card">
+            <a href="{{ url_for('product_detail', product_id=p.id) }}" class="product-img-wrap">
+              <img src="{{ p.image_url }}" alt="{{ p.name }}" loading="lazy">
+              <span class="badge badge-{{ p.analysis.verdict_color }} badge-floating">
+                {{ p.analysis.verdict_label }}
+              </span>
+            </a>
+            <div class="product-body">
+              <div class="product-meta">
+                <span class="cat-pill">{{ p.category }}</span>
+                <span class="store-hint">{{ p.analysis.cheapest_store }}</span>
+              </div>
+              <h3 class="product-title">
+                <a href="{{ url_for('product_detail', product_id=p.id) }}">{{ p.name }}</a>
+              </h3>
+
+              <div class="price-row">
+                <span class="price-current">Rs. {{ "{:,.0f}".format(p.analysis.current_price) }}</span>
+                <span class="price-mrp">Rs. {{ "{:,.0f}".format(p.advertised_original_price) }}</span>
+                <span class="discount-tag">{{ p.analysis.advertised_discount_pct }}% adv</span>
+              </div>
+
+              <div class="analyzer-mini">
+                <span>90d Median: Rs. {{ "{:,.0f}".format(p.analysis.median_90d) }}</span>
+                <strong class="{% if p.analysis.actual_discount_pct >= 12 %}text-green{% elif p.analysis.actual_discount_pct <= 2 %}text-red{% else %}text-yellow{% endif %}">
+                  {{ p.analysis.actual_discount_pct }}% real
+                </strong>
+              </div>
+
+              <p class="verdict-snippet">{{ p.analysis.verdict_explanation }}</p>
+
+              <div class="card-footer">
+                <span class="advice-pill advice-{{ p.analysis.buy_advice_color }}">
+                  {{ p.analysis.buy_advice }}
+                </span>
+                <a href="{{ url_for('product_detail', product_id=p.id) }}" class="btn btn-primary btn-sm">
+                  View Details
+                </a>
+              </div>
+            </div>
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-state">
+        <h3>No matching products found</h3>
+        <p class="muted">Try another keyword or clear your category and verdict filters.</p>
+        <a href="{{ url_for('search') }}" class="btn btn-primary">Show All Products</a>
+      </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}
