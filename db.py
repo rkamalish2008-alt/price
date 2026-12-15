@@ -4,11 +4,12 @@ Switching between SQLite and MySQL requires only changing Config.DB_BACKEND
 in config.py (or setting DB_BACKEND=mysql).
 """
 
+import os
 import sqlite3
 from contextlib import contextmanager
 from decimal import Decimal
 from datetime import datetime
-from config import Config
+from config import BASE_DIR, Config
 
 try:
     import mysql.connector
@@ -58,6 +59,7 @@ CREATE TABLE IF NOT EXISTS price_history (
 );
 
 CREATE INDEX IF NOT EXISTS idx_ph_product_date ON price_history(product_id, recorded_at);
+CREATE INDEX IF NOT EXISTS idx_ph_product_store_date ON price_history(product_id, store_id, recorded_at);
 CREATE INDEX IF NOT EXISTS idx_ph_store_date ON price_history(store_id, recorded_at);
 
 CREATE TABLE IF NOT EXISTS watchlist (
@@ -152,7 +154,8 @@ def init_db():
             conn.executescript(SQLITE_SCHEMA)
     elif Config.DB_BACKEND == "mysql":
         # Read schema.sql statements (skipping CREATE DATABASE / USE if DB already configured)
-        with open("schema.sql", "r", encoding="utf-8") as f:
+        schema_path = os.path.join(BASE_DIR, "schema.sql")
+        with open(schema_path, "r", encoding="utf-8") as f:
             raw_sql = f.read()
         statements = [s.strip() for s in raw_sql.split(";") if s.strip()]
         with get_connection() as conn:

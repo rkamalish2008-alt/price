@@ -9,6 +9,7 @@ plus a demo user account with sample watchlist and price drop alerts.
 import random
 from datetime import datetime, timedelta
 from werkzeug.security import generate_password_hash
+from config import Config
 from db import init_db, query_all, query_one, execute_write, execute_many
 
 
@@ -299,10 +300,8 @@ def seed_database(force=False):
         execute_write("DELETE FROM products")
         execute_write("DELETE FROM stores")
         execute_write("DELETE FROM users")
-        try:
+        if Config.DB_BACKEND == "sqlite":
             execute_write("DELETE FROM sqlite_sequence")
-        except Exception:
-            pass
 
     # 1. Insert stores
     store_ids = {}

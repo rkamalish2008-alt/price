@@ -47,6 +47,7 @@ CREATE TABLE IF NOT EXISTS price_history (
     price DECIMAL(10, 2) NOT NULL,
     recorded_at DATETIME NOT NULL,
     INDEX idx_ph_product_date (product_id, recorded_at),
+    INDEX idx_ph_product_store_date (product_id, store_id, recorded_at),
     INDEX idx_ph_store_date (store_id, recorded_at),
     CONSTRAINT fk_ph_product FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE,
     CONSTRAINT fk_ph_store FOREIGN KEY (store_id) REFERENCES stores(id) ON DELETE CASCADE

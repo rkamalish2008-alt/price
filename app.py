@@ -3,6 +3,7 @@
 Tagline: Shop Smart. Save More. Buy with Confidence.
 """
 
+import math
 import re
 from collections import defaultdict
 from datetime import datetime, timedelta
@@ -92,6 +93,19 @@ def inject_globals():
         "categories": CATEGORY_LABELS,
         "db_backend": Config.DB_BACKEND.upper(),
     }
+
+
+def _safe_redirect_target(target, fallback):
+    """Allow only relative single-slash internal redirect paths."""
+    if target and target.startswith("/") and not target.startswith("//"):
+        return target
+    return fallback
+
+
+@app.route("/favicon.ico")
+def favicon():
+    """Avoid noisy 404 logs when browsers request /favicon.ico."""
+    return "", 204
 
 
 def login_required(view_func):
@@ -533,7 +547,10 @@ def toggle_watchlist(product_id):
     if request.headers.get("X-Requested-With") == "XMLHttpRequest":
         return jsonify({"saved": saved})
 
-    next_url = request.form.get("next") or url_for("product_detail", product_id=product_id)
+    next_url = _safe_redirect_target(
+        request.form.get("next"),
+        url_for("product_detail", product_id=product_id),
+    )
     return redirect(next_url)
 
 
@@ -553,7 +570,7 @@ def create_alert(product_id):
         flash("Please enter a valid numeric target price.", "error")
         return redirect(url_for("product_detail", product_id=product_id))
 
-    if target_price <= 0 or target_price > 10000000:
+    if not math.isfinite(target_price) or target_price <= 0 or target_price > 10000000:
         flash("Target price must be between Rs. 1 and Rs. 1,00,00,000.", "error")
         return redirect(url_for("product_detail", product_id=product_id))
 
@@ -597,7 +614,7 @@ def delete_alert(alert_id):
         execute_write("DELETE FROM alerts WHERE id = ?", (alert_id,))
         flash("Price alert removed.", "info")
 
-    next_url = request.form.get("next") or url_for("dashboard")
+    next_url = _safe_redirect_target(request.form.get("next"), url_for("dashboard"))
     return redirect(next_url)
 
 
@@ -697,10 +714,11 @@ def login():
 
         session["user_id"] = user["id"]
         flash(f"Welcome back, {user['name']}!", "success")
-        next_url = request.args.get("next") or request.form.get("next")
-        if next_url and next_url.startswith("/"):
-            return redirect(next_url)
-        return redirect(url_for("dashboard"))
+        next_url = _safe_redirect_target(
+            request.args.get("next") or request.form.get("next"),
+            url_for("dashboard"),
+        )
+        return redirect(next_url)
 
     return render_template("login.html", email=email)
 

@@ -97,7 +97,7 @@ def analyze_product_pricing(product, history_rows):
     def _window_prices(days):
         if days is None:
             return [e["price"] for e in daily_series]
-        cutoff = latest_date - timedelta(days=days)
+        cutoff = latest_date - timedelta(days=days - 1)
         vals = [e["price"] for e in daily_series if e["date"] >= cutoff]
         return vals or [current_price]
 
